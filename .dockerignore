@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+vendor/
+__pycache__/
+*.pyc
+seku_voting.sqlite
+seku_voting.sqlite-*
+uploads/candidates/*
+!uploads/candidates/.gitkeep
