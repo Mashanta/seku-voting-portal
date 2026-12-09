@@ -1,0 +1,13 @@
+/generated-artifacts/
+/seku_voting.sqlite
+/seku_voting.sqlite-*
+/.pythonlibs/
+/.venv/
+__pycache__/
+*.py[cod]
+/vendor/
+/attached_assets/
+/uploads/candidates/*
+!/uploads/candidates/.gitkeep
+/zipFile.zip
+/SEKU-Voting-Portal/

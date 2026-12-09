@@ -1,0 +1,32 @@
+modules = ["php-8.2", "python-base-3.13"]
+[nix]
+channel = "stable-25_05"
+packages = ["glibcLocales", "unzip"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "composer install --no-dev --prefer-dist --no-interaction --no-progress && php -d upload_max_filesize=25M -d post_max_size=27M -S 0.0.0.0:5000 -t ."
+waitForPort = 5000
+
+[[ports]]
+localPort = 5000
+externalPort = 80

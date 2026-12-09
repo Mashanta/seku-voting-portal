@@ -1,0 +1,11 @@
+[project]
+name = "seku-voting-portal-ml"
+version = "0.1.0"
+description = "Local aggregate data-quality review for the SEKU voting portal."
+requires-python = ">=3.11"
+dependencies = [
+    "scikit-learn==1.9.1",
+]
+
+[tool.uv]
+package = false
