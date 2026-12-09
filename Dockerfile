@@ -1,14 +1,17 @@
 
 FROM php:8.2-cli
 
-# Install SQLite development libraries
+# Install system libraries and tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libsqlite3-dev \
+    libzip-dev \
     pkg-config \
+    unzip \
+    git \
     && rm -rf /var/lib/apt/lists/*
 
-# Install PHP SQLite extension
-RUN docker-php-ext-install pdo_sqlite
+# Install PHP extensions
+RUN docker-php-ext-install pdo_sqlite zip
 
 WORKDIR /app
 
