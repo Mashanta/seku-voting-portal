@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 158" width="140" height="158" role="img" aria-label="South Eastern Kenya University logo">
+  <defs>
+    <linearGradient id="sekuGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33a862"/>
+      <stop offset="0.55" stop-color="#127846"/>
+      <stop offset="1" stop-color="#064a29"/>
+    </linearGradient>
+    <linearGradient id="sekuGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="0.45" stop-color="#f3b62b"/>
+      <stop offset="1" stop-color="#c98c0c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Gold outer shield -->
+  <path d="M70 6 120 20v52c0 31-23 49-50 58C43 121 20 103 20 72V20Z" fill="url(#sekuGold)"/>
+  <!-- Green inner shield -->
+  <path d="M70 12 114 24v47c0 28-19 44-44 52-25-8-44-24-44-52V24Z" fill="url(#sekuGreen)"/>
+
+  <!-- Sun -->
+  <circle cx="70" cy="45" r="14" fill="url(#sekuGold)"/>
+  <g stroke="url(#sekuGold)" stroke-width="2.2" stroke-linecap="round">
+    <path d="M70 24v-7M70 73v-7M48 45h-7M99 45h-7"/>
+    <path d="M55 30l-5-5M85 30l5-5M55 60l-5 5M85 60l5 5"/>
+  </g>
+
+  <!-- Ground -->
+  <path d="M28 92c10-9 24-13 42-13s32 4 42 13v18c-12 9-26 13-42 13s-30-4-42-13Z" fill="#0a3f25"/>
+
+  <!-- Tree -->
+  <path d="M67 58h6v34h-6z" fill="#4a331a"/>
+  <path d="M60 62h20l-4-6H64Z" fill="#4a331a"/>
+  <ellipse cx="70" cy="55" rx="26" ry="9" fill="#0f6b3c"/>
+  <ellipse cx="56" cy="50" rx="14" ry="8" fill="#14804a"/>
+  <ellipse cx="84" cy="50" rx="14" ry="8" fill="#14804a"/>
+  <ellipse cx="70" cy="47" rx="16" ry="9" fill="#189a58"/>
+
+  <!-- Book (education) -->
+  <path d="M46 96h48v9H46z" fill="#f7f4e8"/>
+  <path d="M70 96v9" stroke="#127846" stroke-width="1.6"/>
+
+  <!-- Ribbon banner -->
+  <path d="M20 118h100l10 14-10 14H20l-10-14Z" fill="#0a5a33" stroke="url(#sekuGold)" stroke-width="2.5" stroke-linejoin="round"/>
+  <text x="70" y="134" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="14" font-weight="bold" letter-spacing="3.5" fill="url(#sekuGold)">SEKU</text>
+  <text x="70" y="142" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="5.2" letter-spacing="1.2" fill="#f6f1df">ARID TO GREEN</text>
+</svg>
