@@ -2776,6 +2776,46 @@ function getWinningDelegateEmails(PDO $pdo, int $electionId): array {
     return $stmt->fetchAll();
 }
 
+// ── Resolve a candidate photo for display and printing ───────────────────────
+if (!function_exists('candidatePhotoDataUri')) {
+    /**
+     * Return an inline image source for a stored candidate photo.
+     * Inline data keeps the photo visible in printed pages and PDF output,
+     * even when the page is opened from a different address.
+     */
+    function candidatePhotoDataUri(?string $storedPath): ?string {
+        $storedPath = trim((string)$storedPath);
+        if ($storedPath === '') return null;
+
+        $candidates = [];
+        if (preg_match('~^uploads/candidates/[A-Za-z0-9._-]+$~D', $storedPath)) {
+            $candidates[] = __DIR__ . '/' . $storedPath;
+        } else {
+            // Older records may hold an absolute path or a path with extra folders.
+            $name = basename(str_replace('\\', '/', $storedPath));
+            if ($name !== '' && preg_match('~^[A-Za-z0-9._-]+$~D', $name)) {
+                $candidates[] = __DIR__ . '/uploads/candidates/' . $name;
+            }
+        }
+
+        foreach ($candidates as $file) {
+            if (!is_file($file) || !is_readable($file)) continue;
+            $mime = function_exists('mime_content_type') ? (string)@mime_content_type($file) : '';
+            if (!preg_match('~^image/(jpeg|png|webp|gif)$~', $mime)) {
+                $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+                $fallback = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'];
+                if (!isset($fallback[$ext])) continue;
+                $mime = $fallback[$ext];
+            }
+            $data = @file_get_contents($file);
+            if ($data === false || $data === '') continue;
+            return 'data:' . $mime . ';base64,' . base64_encode($data);
+        }
+
+        return null;
+    }
+}
+
 // ── Reset / start a new election year ────────────────────────────────────────
 function startNewElectionYear(PDO $pdo): int {
     $pdo->beginTransaction();
@@ -2797,6 +2837,10 @@ function startNewElectionYear(PDO $pdo): int {
         $pdo->exec("DELETE FROM votes");
         $pdo->exec("DELETE FROM vote_submissions");
         $pdo->exec("DELETE FROM vote_logs");
+        // Remove every link to the old applicants, including ballot seats and
+        // signed applicant PDFs, so no previous candidate can appear again.
+        $pdo->exec("DELETE FROM candidate_ballot_positions");
+        $pdo->exec("DELETE FROM applicant_pdf_packets");
         $pdo->exec("DELETE FROM candidates");
         $pdo->exec("DELETE FROM notification_logs");
         $pdo->exec("DELETE FROM application_reopen_log");
