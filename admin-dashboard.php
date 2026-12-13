@@ -196,11 +196,85 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Candidate eligibility is decided by the system during submission.
-    // Reject old or forged manual-decision posts instead of changing a record.
-    if (in_array($action, ['approve', 'reject'], true)) {
-        $error = 'Candidate approval and rejection are handled automatically by the system and cannot be changed here.';
-        $action = '';
+    // The system approves eligible applicants automatically. After that, the
+    // Chief Registrar can confirm the application or reject it with a reason.
+    if ($action === 'review_candidate') {
+        $candidateId = (int)($_POST['candidate_id'] ?? 0);
+        $decision = strtolower(trim((string)($_POST['decision'] ?? '')));
+        $reviewReason = trim((string)($_POST['review_reason'] ?? ''));
+        $adminUser = (string)($_SESSION['admin_username'] ?? 'Chief Registrar');
+
+        if (!$electionId) {
+            $error = 'There is no active election to review.';
+        } elseif (!in_array($decision, ['approve', 'reject'], true)) {
+            $error = 'Choose whether to confirm or reject this applicant.';
+        } elseif ($voteSession !== 'none') {
+            $error = 'Applicant review is closed because voting has already started.';
+        } elseif (mb_strlen($reviewReason) < 10 || mb_strlen($reviewReason) > 500) {
+            $error = 'Enter a valid reason between 10 and 500 characters. The reason is saved in the signed activity record.';
+        } else {
+            $candidateStmt = $db->prepare("
+                SELECT c.candidate_id, c.application_status, c.registrar_review_status,
+                       p.position_name, p.position_type,
+                       (s.first_name || ' ' || s.surname) AS full_name
+                FROM candidates c
+                JOIN positions p ON p.position_id = c.position_id
+                JOIN students s ON s.student_id = c.student_id
+                WHERE c.candidate_id = ? AND p.election_id = ?
+                LIMIT 1
+            ");
+            $candidateStmt->execute([$candidateId, $electionId]);
+            $candidateToReview = $candidateStmt->fetch();
+
+            if (!$candidateToReview) {
+                $error = 'That applicant was not found in the active election.';
+            } elseif ($candidateToReview['application_status'] !== 'Approved') {
+                $error = 'Only an applicant approved by the system can be reviewed.';
+            } else {
+                try {
+                    $db->beginTransaction();
+                    if ($decision === 'reject') {
+                        $update = $db->prepare("UPDATE candidates
+                            SET application_status = 'Rejected',
+                                rejection_reason = ?,
+                                registrar_review_status = 'Rejected',
+                                registrar_review_reason = ?,
+                                registrar_reviewed_at = datetime('now'),
+                                registrar_reviewed_by = ?,
+                                is_winner = 0
+                            WHERE candidate_id = ? AND application_status = 'Approved'");
+                        $update->execute([$reviewReason, $reviewReason, $adminUser, $candidateId]);
+                        if ($update->rowCount() !== 1) {
+                            throw new RuntimeException('The applicant could not be rejected.');
+                        }
+                        // Remove any ballot entries so a rejected applicant cannot receive votes.
+                        $db->prepare("DELETE FROM candidate_ballot_positions
+                            WHERE candidate_id = ? AND election_id = ?")
+                           ->execute([$candidateId, $electionId]);
+                        $success = $candidateToReview['full_name'] . ' was rejected. The reason was saved, and the applicant was removed from the ballot.';
+                    } else {
+                        $update = $db->prepare("UPDATE candidates
+                            SET application_status = 'Approved',
+                                rejection_reason = NULL,
+                                registrar_review_status = 'Confirmed',
+                                registrar_review_reason = ?,
+                                registrar_reviewed_at = datetime('now'),
+                                registrar_reviewed_by = ?
+                            WHERE candidate_id = ? AND application_status = 'Approved'");
+                        $update->execute([$reviewReason, $adminUser, $candidateId]);
+                        if ($update->rowCount() !== 1) {
+                            throw new RuntimeException('The applicant could not be confirmed.');
+                        }
+                        $success = $candidateToReview['full_name'] . ' was approved and confirmed. The election continues normally.';
+                    }
+                    $db->commit();
+                } catch (Throwable $e) {
+                    if ($db->inTransaction()) $db->rollBack();
+                    error_log('Chief Registrar applicant review failed: ' . $e->getMessage());
+                    $error = 'The applicant review could not be saved. Please try again.';
+                }
+            }
+        }
     }
 
     if ($action === 'sign_applicant_packet' && $electionId) {
@@ -601,6 +675,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'notify_delegates') {
             $delegates = getWinningDelegateEmails($db, $electionId);
             $sent = $failed = 0;
+            $mailer = null;
+            $mailerError = '';
+            try {
+                require_once 'emailer.php';
+                $mailer = new Emailer();
+            } catch (Throwable $e) {
+                $mailerError = $e->getMessage();
+                error_log('Delegate notification email setup failed: ' . $mailerError);
+            }
             foreach ($delegates as $d) {
                 $to   = $d['email'];
                 $name = $d['first_name'] . ' ' . $d['surname'];
@@ -621,11 +704,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     . "</div></div>"
                     . "<div style='background:#f3f4f6;padding:14px;text-align:center;font-size:12px;color:#6b7280'>SEKU Electoral Commission · Kitui, Kenya</div></div>";
                 $hdrs = "From: SEKU Electoral Commission <elections@seku.ac.ke>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8";
-                if (@mail($to, $subj, $body, $hdrs)) $sent++; else $failed++;
+                $text = "Dear $name,\n\nCongratulations! You have been elected as a Department Delegate in Session 1 of the SEKU Students Council Elections.\n\nVote Session 2 is now OPEN. Log in with admission number $adm and vote for the SGC positions.\n\nSEKU Electoral Commission";
+                if ($mailer && !empty($mailer->sendHtmlEmail($to, $name, $subj, $body, $text)['success'])) {
+                    $sent++;
+                } else {
+                    $failed++;
+                }
             }
+            if ($mailer) $mailer->close();
             $db->prepare("INSERT INTO notification_logs (election_id, type, sent_to) VALUES (?,?,?)")
                ->execute([$electionId, 'session2_delegates', $sent]);
-            $success = "Notifications sent to {$sent} winning delegate(s). {$failed} failed (check server mail settings). Total delegates: " . count($delegates) . ".";
+            $mailNote = $mailerError !== '' ? (' Email is not configured: ' . $mailerError) : '';
+            $success = "Notifications sent to {$sent} winning delegate(s). {$failed} failed. Total delegates: " . count($delegates) . "." . $mailNote;
         }
 
         // ── New Election Year ─────────────────────────────────────────────────
@@ -662,7 +752,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
         }
         $targetRef = match ($requestedAdminAction) {
-            'approve', 'reject' => 'candidate:' . (int)($_POST['candidate_id'] ?? 0),
+            'review_candidate' => 'candidate:' . (int)($_POST['candidate_id'] ?? 0),
             'upload_constitution' => 'constitution:' . preg_replace('/[^0-9\/]/', '', (string)($_POST['academic_year'] ?? '')),
             'delete_constitution' => 'constitution:' . (int)($_POST['constitution_id'] ?? 0),
             'sign_applicant_packet' => 'applicant-packet:' . preg_replace('/[^a-z]/', '', (string)($_POST['packet_type'] ?? '')),
@@ -707,6 +797,8 @@ $rows = $db->prepare("
     SELECT c.candidate_id, c.application_status, c.campaign_statement,
            c.passport_photo, c.vice_chair_admission, c.vice_chair_name,
            c.is_winner, c.applied_at, c.rejection_reason,
+           c.registrar_review_status, c.registrar_review_reason,
+           c.registrar_reviewed_at, c.registrar_reviewed_by,
            (s.first_name || ' ' || s.surname) AS full_name,
             s.admission_number, s.gender, s.year_of_study, s.grade,
             a.published_unit_count, a.cumulative_average, a.average_grade,
@@ -765,6 +857,9 @@ if ($electionId) {
 $pending  = count(array_filter($allCandidates, fn($c) => $c['application_status'] === 'Pending'));
 $approved = count(array_filter($allCandidates, fn($c) => $c['application_status'] === 'Approved'));
 $rejected = count(array_filter($allCandidates, fn($c) => $c['application_status'] === 'Rejected'));
+$awaitingRegistrar = count(array_filter($allCandidates, fn($c) =>
+    $c['application_status'] === 'Approved' && ($c['registrar_review_status'] ?? 'Pending') !== 'Confirmed'
+));
 
 $wstmt = $db->prepare("SELECT COUNT(*) as c FROM candidate_ballot_positions ballot_candidate
     JOIN positions p ON p.position_id=ballot_candidate.position_id
@@ -1044,6 +1139,16 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
 .badge-pending{background:#fef3c7;color:#92400e}
 .badge-approved{background:#d1fae5;color:#065f46}
 .badge-rejected{background:#fee2e2;color:#991b1b}
+.candidate-review{margin-top:8px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;padding:9px 11px}
+.candidate-review.is-rejected{background:#fff7f7;border-color:#fecaca}
+.candidate-review label{display:block;font-size:10px;font-weight:700;color:#475569;margin:7px 0 4px}
+.candidate-review textarea{width:100%;min-height:52px;padding:8px 9px;border:1px solid #cbd5e1;border-radius:7px;font:inherit;font-size:11px;resize:vertical}
+.review-state{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;text-transform:uppercase;letter-spacing:.3px}
+.review-state.review-pending{background:#fef3c7;color:#92400e}
+.review-state.review-confirmed{background:#d1fae5;color:#065f46}
+.review-state.review-rejected{background:#fee2e2;color:#991b1b}
+.review-note{font-size:10px;color:#64748b;margin-top:5px;line-height:1.45}
+.review-buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
 .auto-info{background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:10px 14px;font-size:12px;color:#1e40af;margin-bottom:16px;display:flex;align-items:flex-start;gap:8px}
 .auto-info i{width:14px;height:14px;flex-shrink:0;margin-top:1px}
 .empty{text-align:center;padding:30px;color:#9ca3af}
@@ -1053,6 +1158,11 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
 
 /* ── Divider ─────────────────────────────────────────────────────────────── */
 .section-divider{border:none;border-top:1px solid #e5e7eb;margin:22px 0}
+        .section-signoff{background:#f5f8ff;border:1px solid #bfd3ee;border-radius:10px;padding:12px 14px;margin:14px 0 16px}
+        .section-signoff label.signoff-confirm{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:700;color:#1e293b;margin-bottom:10px;cursor:pointer}
+        .section-signoff label.signoff-confirm input{width:18px;height:18px;margin-top:1px;flex-shrink:0}
+        .section-signoff .signoff-signature-label{display:block;font-size:11px;font-weight:700;color:#334155;margin-bottom:5px}
+        .section-signoff .activity-signature{width:min(440px,100%);padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:13px}
 
 /* ── Spin animation (used for loading states) ─────────────────────────────── */
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
@@ -1184,18 +1294,88 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     </div>
     <?php endif; ?>
 
-    <div class="section-card" id="admin-signature-panel" style="border-left:4px solid #2563eb">
-        <h2><i data-lucide="pen-line"></i> Chief Registrar Activity Confirmation &amp; Signature</h2>
-        <p>Confirm each action before submission. The system records the signed-in account, typed signature, action, result, timestamp, and a server-generated integrity signature.</p>
-        <label style="display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:700;color:#1e293b;margin:14px 0">
-            <input type="checkbox" id="adminActivityConfirmed" style="width:18px;height:18px;margin-top:1px">
-            I confirm this action and want it saved in my activity record.
-        </label>
-        <label for="adminActivitySignature" style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px">Type your name as your electronic signature</label>
-        <input id="adminActivitySignature" type="text" maxlength="120" autocomplete="name"
-            placeholder="Enter your full name"
-            style="width:min(440px,100%);padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit">
-        <p style="font-size:11px;color:#64748b;margin:8px 0 0">This is an electronic acknowledgement and audit record. It is not a claim of legal identity verification.</p>
+    <?php
+    /**
+     * One confirmation checkbox and one signature box per activity section.
+     * Each section's buttons stay blocked until its own box is ticked.
+     */
+    if (!function_exists('adminActivitySignoff')) {
+        function adminActivitySignoff(string $sectionId, string $sectionTitle): void
+        {
+            $checkboxId  = 'activityConfirm_' . $sectionId;
+            $signatureId = 'activitySignature_' . $sectionId;
+            ?>
+            <div class="section-signoff" data-activity-section="<?= htmlspecialchars($sectionId, ENT_QUOTES) ?>">
+                <label class="signoff-confirm" for="<?= htmlspecialchars($checkboxId, ENT_QUOTES) ?>">
+                    <input type="checkbox" id="<?= htmlspecialchars($checkboxId, ENT_QUOTES) ?>" class="activity-confirm">
+                    <span>I confirm the <?= htmlspecialchars($sectionTitle, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?> action in this section and want it saved in my activity record.</span>
+                </label>
+                <label class="signoff-signature-label" for="<?= htmlspecialchars($signatureId, ENT_QUOTES) ?>">Type your name as your electronic signature</label>
+                <input id="<?= htmlspecialchars($signatureId, ENT_QUOTES) ?>" class="activity-signature" type="text" maxlength="120" autocomplete="name" placeholder="Enter your full name">
+                <p style="font-size:11px;color:#64748b;margin:8px 0 0">Tick this box and sign before you use the buttons in this section. This is an electronic acknowledgement and audit record; it is not a claim of legal identity verification.</p>
+            </div>
+            <?php
+        }
+    }
+    if (!function_exists('adminCandidateReviewPanel')) {
+        function adminCandidateReviewPanel(array $c, bool $reviewOpen): void
+        {
+            $applicationStatus = (string)($c['application_status'] ?? '');
+            $reviewStatus = (string)($c['registrar_review_status'] ?? 'Pending');
+            $reviewReason = trim((string)($c['registrar_review_reason'] ?? ''));
+            $reviewedAt = trim((string)($c['registrar_reviewed_at'] ?? ''));
+            $reviewedBy = trim((string)($c['registrar_reviewed_by'] ?? ''));
+            $fullName = (string)($c['full_name'] ?? 'This applicant');
+
+            if ($applicationStatus === 'Rejected') {
+                $reason = $reviewReason !== '' ? $reviewReason : trim((string)($c['rejection_reason'] ?? ''));
+                ?>
+                <div class="candidate-review is-rejected">
+                    <span class="review-state review-rejected">Rejected by the Chief Registrar</span>
+                    <?php if ($reason !== ''): ?>
+                    <div class="review-note"><strong>Reason:</strong> <?= htmlspecialchars($reason, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></div>
+                    <?php endif; ?>
+                    <?php if ($reviewedAt !== ''): ?>
+                    <div class="review-note">Recorded <?= htmlspecialchars($reviewedAt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?> UTC<?= $reviewedBy !== '' ? ' by ' . htmlspecialchars($reviewedBy, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '' ?>.</div>
+                    <?php endif; ?>
+                </div>
+                <?php
+                return;
+            }
+
+            if ($applicationStatus !== 'Approved') return;
+            $statusClass = in_array($reviewStatus, ['Confirmed', 'Rejected'], true) ? strtolower($reviewStatus) : 'pending';
+            $statusLabel = $reviewStatus === 'Confirmed' ? 'Registrar confirmed' : 'Awaiting Registrar check';
+            ?>
+            <div class="candidate-review">
+                <span class="review-state review-<?= htmlspecialchars($statusClass, ENT_QUOTES) ?>"><?= htmlspecialchars($statusLabel, ENT_QUOTES) ?></span>
+                <?php if ($reviewStatus === 'Confirmed' && $reviewReason !== ''): ?>
+                <div class="review-note"><strong>Registrar note:</strong> <?= htmlspecialchars($reviewReason, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></div>
+                <?php endif; ?>
+                <?php if ($reviewOpen): ?>
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($GLOBALS['adminCsrfToken'] ?? '', ENT_QUOTES) ?>">
+                    <input type="hidden" name="action" value="review_candidate">
+                    <input type="hidden" name="candidate_id" value="<?= (int)($c['candidate_id'] ?? 0) ?>">
+                    <label for="reviewReason<?= (int)($c['candidate_id'] ?? 0) ?>">Reason / note for approval or rejection (required, at least 10 characters)</label>
+                    <textarea id="reviewReason<?= (int)($c['candidate_id'] ?? 0) ?>" name="review_reason" minlength="10" maxlength="500" required placeholder="Example: Academic records and application details were checked and confirmed."></textarea>
+                    <div class="review-buttons">
+                        <button type="submit" name="decision" value="approve" class="btn btn-blue btn-sm"><i data-lucide="check-circle"></i> Confirm approval</button>
+                        <button type="submit" name="decision" value="reject" class="btn btn-danger btn-sm" onclick="return confirm('Reject this applicant? The reason will be saved and the applicant will be removed from the ballot.')"><i data-lucide="x-circle"></i> Reject applicant</button>
+                    </div>
+                </form>
+                <?php else: ?>
+                <div class="review-note">Review is closed because voting has started.</div>
+                <?php endif; ?>
+            </div>
+            <?php
+        }
+    }
+    ?>
+
+    <div class="section-card" id="signed-activity-record" style="border-left:4px solid #2563eb">
+        <h2><i data-lucide="pen-line"></i> Signed Activity Record</h2>
+        <p>Each activity section above has its own confirmation checkbox and signature box. The system records the signed-in account, typed signature, action, result, timestamp, and a server-generated integrity signature for every action.</p>
         <?php if ($adminActivityLogs): ?>
         <details style="margin-top:16px">
             <summary style="cursor:pointer;font-weight:700;color:#0b2a4a">Recent signed activity (<?= count($adminActivityLogs) ?>)</summary>
@@ -1224,6 +1404,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <div class="section-card" id="constitution-management" style="border-left:4px solid #0f766e">
         <h2><i data-lucide="book-open-check"></i> Annual SEKU Constitution</h2>
         <p>Upload a PDF for each election year. A new upload becomes the current version for that year; older versions remain available until the Chief Registrar removes them. Students and the Chief Registrar can view or download published copies.</p>
+        <?php adminActivitySignoff('constitution', 'constitution'); ?>
         <form method="post" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;align-items:end">
             <input type="hidden" name="action" value="upload_constitution">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($adminCsrfToken, ENT_QUOTES) ?>">
@@ -1277,6 +1458,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <section class="section-card" id="semester-schedule" style="border-left:4px solid #2563eb">
         <h2><i data-lucide="calendar-clock"></i> Election Calendar</h2>
         <p>Each semester lasts four calendar months. Set the first-semester start date; the portal calculates both end dates and the second-semester start. Election nominations, campaigns, voting, and results are scheduled in Semester 1.</p>
+        <?php adminActivitySignoff('calendar', 'election calendar'); ?>
 
         <div style="margin:12px 0;padding:12px 14px;background:#fff7ed;border:1px solid #fdba74;border-radius:9px;color:#9a3412">
             <strong>Constitution schedule note:</strong>
@@ -1407,6 +1589,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <div class="section-card" style="border-left:4px solid <?= $appOpen ? '#16a34a' : '#dc2626' ?>">
         <h2><i data-lucide="file-text"></i> Candidate Application Period</h2>
         <p>Control when students can submit candidacy applications (delegates and Big Six). Applications cannot be reopened once Vote Session 1 starts.</p>
+        <?php adminActivitySignoff('applications', 'application period'); ?>
 
         <div style="background:<?= $appOpen ? '#f0fdf4' : '#fff1f2' ?>;border:2px solid <?= $appOpen ? '#16a34a40' : '#dc262640' ?>;border-radius:10px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px">
             <i data-lucide="<?= $appOpen ? 'unlock' : 'lock' ?>" style="width:22px;height:22px;color:<?= $appOpen ? '#16a34a' : '#dc2626' ?>;flex-shrink:0"></i>
@@ -1488,7 +1671,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
                         Sent individually to registered students. Successful deliveries are recorded and skipped on retry.
                         Previously delivered: <strong id="applicationNoticeSentCount"><?= $appNoticeSentCount ?></strong> of <?= $totalStudents ?> students.
                     </p>
-                    <button type="button" class="btn btn-blue btn-sm" id="applicationNoticeBtn"
+                    <button type="button" class="btn btn-blue btn-sm" id="applicationNoticeBtn" data-signoff-action
                             onclick="startApplicationOpeningNotice(false)">
                         <i data-lucide="send"></i> Send or retry opening email
                     </button>
@@ -1547,6 +1730,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:11px 13px;margin:12px 0 16px;color:#475569;font-size:12px;line-height:1.6">
             The Chief Electoral Registrar approval is recorded with the existing admin signature and integrity log. The Academic Registrar has a signature and date/stamp space on the final page for signing the downloaded/printed PDF. The app's typed signature records an acknowledgement; it does not independently verify identity or create a cryptographic PDF signature.
         </div>
+        <?php adminActivitySignoff('applicant-pdfs', 'applicant PDF'); ?>
         <?php
             $packetWindowClosed = $election
                 && (int)($election['applications_open'] ?? 1) === 0
@@ -1625,6 +1809,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <div class="section-card">
         <h2><i data-lucide="settings"></i> Vote Session Control</h2>
         <p>Open, close, and schedule each voting session. You can set automatic open/close times or control them manually.</p>
+        <?php adminActivitySignoff('vote-sessions', 'vote session'); ?>
 
         <!-- Current status banner -->
         <div style="background:<?= $sLabel['color'] ?>18;border:2px solid <?= $sLabel['color'] ?>40;border-radius:10px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px">
@@ -1812,6 +1997,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <div class="section-card">
         <h2><i data-lucide="mail"></i> Email Notifications to Delegates</h2>
         <p>Send an email to all winning delegates informing them that Session 2 is open and they should log in to vote for the Big Six.</p>
+        <?php adminActivitySignoff('emails', 'delegate email'); ?>
         <div class="notify-row">
             <?php if ($voteSession === 'session2'): ?>
             <form method="post" onsubmit="return confirm('Send email notifications to all '+<?= $uniqueWinningDelegateCount ?>+' winning delegates?')">
@@ -1864,6 +2050,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <div class="section-card" style="border-left:4px solid #f4b400">
         <h2><i data-lucide="award"></i> Notify All Winners — Certificate &amp; QR Code Email</h2>
         <p>Send a personalised congratulations email to <strong>every elected winner</strong> (Delegates and Big Six) with their official certificate link and unique QR code containing all their details.</p>
+        <?php adminActivitySignoff('notify-winners', 'winner certificate email'); ?>
 
         <div style="background:linear-gradient(135deg,#fefce8,#fef9c3);border:1px solid #fde68a;border-radius:10px;padding:16px 18px;margin:16px 0;display:flex;align-items:flex-start;gap:12px">
             <span style="font-size:22px;flex-shrink:0">📧</span>
@@ -1880,7 +2067,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
             <button class="btn btn-disabled" disabled><i data-lucide="lock"></i> Winner Emails Locked</button>
             <span style="font-size:12px;color:#9ca3af">Available after both sessions' results have been announced publicly.</span>
             <?php elseif ($allWinnersCount > 0): ?>
-            <button class="btn btn-gold" id="notifyWinnersBtn"
+            <button class="btn btn-gold" id="notifyWinnersBtn" data-signoff-action
                     onclick="sendWinnerNotifications(<?= $electionId ?>, <?= $allWinnersCount ?>)">
                 <i data-lucide="send"></i> Notify <?= $allWinnersCount ?> Winner(s) — Send Certificates
             </button>
@@ -1989,6 +2176,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <div class="section-card">
         <h2><i data-lucide="refresh-ccw"></i> New Election Year</h2>
         <p>Start a fresh election cycle. Its year label is generated from the current Africa/Nairobi calendar year (for example, 2026/2027, then 2027/2028). The Chief Registrar must start the cycle; it does not reset automatically at year rollover because previous election participation and signed activity records are cleared, and every student must report to school again before voting.</p>
+        <?php adminActivitySignoff('new-election-year', 'new election year'); ?>
         <div class="reset-danger-box">
             <h3><i data-lucide="alert-triangle"></i> Irreversible Action — Read Before Proceeding</h3>
             <p>Clicking the button below permanently clears the prior cycle's participation and operational history and starts a brand new election. This is intended to be done <strong>once per year</strong> when a new election cycle begins.</p>
@@ -2009,7 +2197,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
                     <input type="text" name="confirm_text" placeholder="Type: NEW ELECTION" autocomplete="off">
                     <button type="submit" class="btn btn-danger"><i data-lucide="trash-2"></i> Reset &amp; Start New Year</button>
                 </div>
-                <div style="font-size:11px;color:#9ca3af;margin-top:8px">You must type <strong>NEW ELECTION</strong> (exact, all caps), confirm the signed admin activity checkbox above, enter your signature, and click the button.</div>
+                <div style="font-size:11px;color:#9ca3af;margin-top:8px">You must type <strong>NEW ELECTION</strong> (exact, all caps), tick the confirmation box and type your signature in this section, and click the button.</div>
             </form>
         </div>
     </div>
@@ -2020,12 +2208,17 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <!-- ══════════════════════════════════════════════════════════════════════ -->
     <!-- CANDIDATE MANAGEMENT                                                  -->
     <!-- ══════════════════════════════════════════════════════════════════════ -->
-    <div class="auto-info"><i data-lucide="info"></i>
-        <div>
-            <strong>System decisions:</strong> Candidate eligibility is checked automatically when applications are submitted. This panel is view-only; the Chief Registrar cannot approve or reject applicants.
-            These are programmed eligibility rules, not machine learning. The student records do not currently contain every constitutional fact (including remaining units, geographical region, prior warnings or convictions, and previous committee service), so those checks are not yet automatically verifiable.
+    <div class="section-card" id="candidate-management" style="border-left:4px solid #7c3aed">
+        <h2><i data-lucide="user-check"></i> Applicant Review</h2>
+        <p>The system checks eligibility and approves each applicant automatically. The Chief Registrar reviews each approved applicant before voting starts. Confirm the applicant, or reject with a valid reason. <strong><?= $awaitingRegistrar ?></strong> approved applicant(s) are awaiting the Registrar's check.</p>
+        <?php adminActivitySignoff('applicant-review', 'applicant review'); ?>
+
+        <div class="auto-info"><i data-lucide="info"></i>
+            <div>
+                <strong>System approval:</strong> Candidate eligibility is checked automatically when applications are submitted. The Chief Registrar can confirm an approved applicant or reject the applicant with a required reason before voting starts. If no rejection is made, the election continues normally.
+                These are programmed eligibility rules, not machine learning. The student records do not currently contain every constitutional fact (including remaining units, geographical region, prior warnings or convictions, and previous committee service), so those checks are not yet automatically verifiable.
+            </div>
         </div>
-    </div>
 
     <div class="tabs">
         <button class="tab-btn active" onclick="switchTab('bigsix',this)"><i data-lucide="star"></i> Big Six (<?= array_sum(array_map('count',$bigSixGroups)) ?>)</button>
@@ -2069,6 +2262,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
                         <?php if ($c['campaign_statement']): ?>
                         <div class="cand-stmt">"<?= htmlspecialchars(substr($c['campaign_statement'],0,200)) ?><?= strlen($c['campaign_statement'])>200?'…':'' ?>"</div>
                         <?php endif; ?>
+                        <?php adminCandidateReviewPanel($c, $voteSession === 'none'); ?>
                     </div>
                 </div>
                 <?php endforeach; ?>
@@ -2112,6 +2306,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
                         <?php if ($c['campaign_statement']): ?>
                         <div class="cand-stmt">"<?= htmlspecialchars(substr($c['campaign_statement'],0,150)) ?><?= strlen($c['campaign_statement'])>150?'…':'' ?>"</div>
                         <?php endif; ?>
+                        <?php adminCandidateReviewPanel($c, $voteSession === 'none'); ?>
                     </div>
                 </div>
                 <?php endforeach; ?>
@@ -2120,6 +2315,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
         <?php endforeach; ?>
         <?php endif; ?>
     </div>
+    </div><!-- /candidate-management -->
 
     <?php endif; /* electionId */ ?>
 </div>
@@ -2162,22 +2358,51 @@ document.getElementById('semesterStartDate')?.addEventListener('input', updateSe
 document.getElementById('semesterStartDate')?.addEventListener('change', updateSemesterDatePreview);
 updateSemesterDatePreview();
 
-function getAdminActivityPayload(useAutomaticContext = false) {
+function activitySignoffFor(element) {
+    const card = element && element.closest ? element.closest('.section-card') : null;
+    return (card && card.querySelector('.section-signoff')) || null;
+}
+
+function getAdminActivityPayload(anchorElement = null, useAutomaticContext = false) {
     const automatic = useAutomaticContext ? applicationNoticeConfig.autoActivity : null;
     if (automatic && automatic.confirmed === true && automatic.signature) {
         return { confirmed: '1', signature: automatic.signature };
     }
-    const checkbox = document.getElementById('adminActivityConfirmed');
-    const signature = document.getElementById('adminActivitySignature');
+    const signoff = activitySignoffFor(anchorElement);
+    const checkbox = signoff ? signoff.querySelector('.activity-confirm') : null;
+    const signature = signoff ? signoff.querySelector('.activity-signature') : null;
     const signerName = signature ? signature.value.trim() : '';
     if (!checkbox || !checkbox.checked || signerName.length < 2 || signerName.length > 120) {
-        alert('Check the Chief Registrar activity confirmation box and enter your signature name first.');
+        alert('Tick the confirmation box in this activity section and type your signature name before you use its buttons.');
         if (checkbox && !checkbox.checked) checkbox.focus();
         else if (signature) signature.focus();
         return null;
     }
     return { confirmed: '1', signature: signerName };
 }
+
+// Each section stays locked until its own confirmation box is ticked.
+function syncSectionLock(card) {
+    const signoff = card.querySelector('.section-signoff');
+    if (!signoff) return;
+    const checkbox = signoff.querySelector('.activity-confirm');
+    const ticked = !!(checkbox && checkbox.checked);
+    signoff.dataset.ticked = ticked ? '1' : '0';
+    card.querySelectorAll('button:not([type]), button[type="submit"], button[data-signoff-action]').forEach(btn => {
+        if (btn.dataset.signoffBaseDisabled === undefined) {
+            btn.dataset.signoffBaseDisabled = btn.disabled ? '1' : '0';
+        }
+        if (btn.dataset.signoffBaseDisabled === '1') return;
+        btn.disabled = !ticked;
+    });
+}
+
+document.querySelectorAll('.section-signoff').forEach(signoff => {
+    const card = signoff.closest('.section-card');
+    if (!card) return;
+    signoff.querySelector('.activity-confirm')?.addEventListener('change', () => syncSectionLock(card));
+    syncSectionLock(card);
+});
 
 document.querySelectorAll('form[method="post"], form[method="POST"]').forEach(form => {
     if ((form.getAttribute('action') || '').toLowerCase() === 'admin_logout.php') return;
@@ -2203,7 +2428,7 @@ document.querySelectorAll('form[method="post"], form[method="POST"]').forEach(fo
         form.appendChild(signatureField);
     }
     form.addEventListener('submit', event => {
-        const activity = getAdminActivityPayload(false);
+        const activity = getAdminActivityPayload(form);
         if (!activity) {
             event.preventDefault();
             return;
@@ -2227,10 +2452,10 @@ function toggleGroup(hdr) {
 // ── Notify All Winners — AJAX ─────────────────────────────────────────────────
 function sendWinnerNotifications(electionId, total) {
     if (!confirm(`Send personalised certificate emails to all ${total} winner(s)?\n\nEach winner will receive their unique QR code and certificate link. Continue?`)) return;
-    const activity = getAdminActivityPayload(false);
+    const btn    = document.getElementById('notifyWinnersBtn');
+    const activity = getAdminActivityPayload(btn);
     if (!activity) return;
 
-    const btn    = document.getElementById('notifyWinnersBtn');
     const result = document.getElementById('notifyWinnersResult');
 
     btn.disabled = true;
@@ -2306,7 +2531,7 @@ async function startApplicationOpeningNotice(autoStart) {
     if (!autoStart && !confirm(
         `Send the application-opening email to registered students who have not already received it? Successful deliveries will not be repeated.`
     )) return;
-    const activity = getAdminActivityPayload(autoStart);
+    const activity = getAdminActivityPayload(button, autoStart);
     if (!activity) return;
 
     button.dataset.running = 'true';
