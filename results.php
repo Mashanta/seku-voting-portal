@@ -349,7 +349,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
         </div>
         <div class="stat-card sc-purple" id="statCardWinners">
             <div class="sn" id="stat-winners">—</div>
-            <div class="sl">Winning Delegates</div>
+            <div class="sl"><?= $isAdminView ? 'Winning Delegates' : 'Winning Delegates (Your Department)' ?></div>
         </div>
         <div class="stat-card sc-gold" id="statCardS2">
             <div class="sn" id="stat-s2voters">—</div>
@@ -374,16 +374,18 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
 
     <!-- Tabs -->
     <div class="tabs" id="resultsTabs">
+        <?php if ($isAdminView): ?>
         <button class="tab-btn active" onclick="switchTab('bigsix',this)" id="btnBigSix">
             <i data-lucide="star"></i> Big Six Results
         </button>
-        <button class="tab-btn" onclick="switchTab('delegates',this)" id="btnDelegates">
+        <?php endif; ?>
+        <button class="tab-btn <?= $isAdminView ? '' : 'active' ?>" onclick="switchTab('delegates',this)" id="btnDelegates">
             <i data-lucide="users"></i> Delegate Results
         </button>
     </div>
 
     <!-- ═══ BIG SIX RESULTS PANEL ══════════════════════════════════════════════ -->
-    <div id="tab-bigsix" class="tab-panel active">
+    <div id="tab-bigsix" class="tab-panel <?= $isAdminView ? 'active' : '' ?>"<?= $isAdminView ? '' : ' style="display:none"' ?>>
 
         <!-- Winner proclamation (shown when session2_closed) -->
         <div id="proclamationBox" style="display:<?= $isFinal && ($isAdminView || $session2ResultsPublished) ? '' : 'none' ?>">
@@ -415,10 +417,10 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     </div>
 
     <!-- ═══ DELEGATES PANEL ════════════════════════════════════════════════════ -->
-    <div id="tab-delegates" class="tab-panel">
+    <div id="tab-delegates" class="tab-panel <?= $isAdminView ? '' : 'active' ?>">
         <div class="alert-banner alert-info">
             <i data-lucide="info"></i>
-            <div>Department delegates are elected in Session 1 by all registered students. Each student votes only within their own department.</div>
+            <div>Department delegates are elected in Session 1 by all registered students. Each student votes only within their own department.<?php if (!$isAdminView): ?> This board shows the results of your department only (<?= htmlspecialchars($userDeptName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>). All departments are shown on the public results board.<?php endif; ?></div>
         </div>
         <div id="delegateBoard"></div>
     </div>
@@ -434,6 +436,7 @@ const INITIAL_SESSION = <?= json_encode($voteSession) ?>;
 const IS_LIVE        = <?= json_encode($isLive) ?>;
 const IS_FINAL       = <?= json_encode($isFinal) ?>;
 const IS_ADMIN_VIEW  = <?= json_encode($isAdminView) ?>;
+const IS_STUDENT_VIEW = <?= json_encode($isStudentView && !$isAdminView) ?>;
 
 // Big Six seat metadata (for colours & icons)
 const SEAT_META = <?= json_encode(array_map(function($name, $rule) {
@@ -763,16 +766,20 @@ function updateSessionUI(session, session2Published) {
     if (lbl) { lbl.textContent = s.text; lbl.style.color = s.color; }
     if (dot)  { dot.style.background = s.dot; }
 
-    document.getElementById('liveInfoBanner').style.display =
-        session === 'session2' && (IS_ADMIN_VIEW || session2Published) ? '' : 'none';
-    document.getElementById('notStartedBanner').style.display = ['none','session1'].includes(session) ? '' : 'none';
-    document.getElementById('proclamationBox').style.display =
-        session === 'session2_closed' && (IS_ADMIN_VIEW || session2Published) ? '' : 'none';
+    const liveInfo = document.getElementById('liveInfoBanner');
+    if (liveInfo) liveInfo.style.display = session === 'session2' && IS_ADMIN_VIEW ? '' : 'none';
+    const notStarted = document.getElementById('notStartedBanner');
+    if (notStarted) notStarted.style.display = ['none','session1'].includes(session) && IS_ADMIN_VIEW ? '' : 'none';
+    const proclamation = document.getElementById('proclamationBox');
+    if (proclamation) proclamation.style.display =
+        session === 'session2_closed' && IS_ADMIN_VIEW ? '' : 'none';
 }
 
 function updatePublicationUI(data) {
+    // Admin sees both boards. A student sees only their own department's
+    // delegate results. Big Six results belong to the public results board.
     const showSession1 = IS_ADMIN_VIEW || !!data.session1_results_published;
-    const showSession2 = IS_ADMIN_VIEW || !!data.session2_results_published;
+    const showSession2 = IS_ADMIN_VIEW;
     const anyPublic = showSession1 || showSession2;
     const lock = document.getElementById('publicationLock');
     const notice = document.getElementById('publicationNotice');
@@ -790,24 +797,29 @@ function updatePublicationUI(data) {
     notice.textContent = 'Session 1 results have been announced. Session 2 results will appear after voting closes and the Chief Registrar announces them.';
     stats.style.display = anyPublic ? '' : 'none';
     tabs.style.display = anyPublic ? '' : 'none';
-    bigSixButton.style.display = showSession2 ? '' : 'none';
-    delegateButton.style.display = showSession1 ? '' : 'none';
-    bigSixPanel.style.display = showSession2 ? '' : 'none';
-    delegatePanel.style.display = showSession1 ? '' : 'none';
+    if (bigSixButton) bigSixButton.style.display = showSession2 ? '' : 'none';
+    if (delegateButton) delegateButton.style.display = showSession1 ? '' : 'none';
+    if (bigSixPanel) bigSixPanel.style.display = showSession2 ? '' : 'none';
+    if (delegatePanel) delegatePanel.style.display = showSession1 ? '' : 'none';
 
     ['statCardStudents', 'statCardCandidates', 'statCardWinners', 'statCardS1', 'statCardS1Spoilt']
-        .forEach(id => document.getElementById(id).style.display = showSession1 ? '' : 'none');
+        .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = (IS_ADMIN_VIEW || showSession1) ? '' : 'none'; });
     ['statCardS2', 'statCardS2Spoilt']
-        .forEach(id => document.getElementById(id).style.display = showSession2 ? '' : 'none');
-    if (!IS_ADMIN_VIEW && !showSession2) {
-        document.getElementById('liveInfoBanner').style.display = 'none';
+        .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = showSession2 ? '' : 'none'; });
+    if (!IS_ADMIN_VIEW) {
+        ['statCardStudents', 'statCardCandidates', 'statCardS2', 'statCardS2Spoilt']
+            .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+        const liveInfo = document.getElementById('liveInfoBanner');
+        if (liveInfo) liveInfo.style.display = 'none';
     }
 
     const newlyPublishedSession1 = !!data.session1_results_published && prevSession1Published === false;
     const newlyPublishedSession2 = !!data.session2_results_published && prevSession2Published === false;
-    if (!IS_ADMIN_VIEW && showSession1 && !showSession2 && (newlyPublishedSession1 || !document.getElementById('tab-delegates').classList.contains('active'))) {
-        switchTab('delegates', delegateButton);
-    } else if (!IS_ADMIN_VIEW && newlyPublishedSession2) {
+    if (!IS_ADMIN_VIEW && showSession1 && delegateButton) {
+        if (newlyPublishedSession1 || !delegatePanel?.classList.contains('active')) {
+            switchTab('delegates', delegateButton);
+        }
+    } else if (IS_ADMIN_VIEW && newlyPublishedSession2 && bigSixButton) {
         switchTab('bigsix', bigSixButton);
     }
     prevSession1Published = !!data.session1_results_published;
@@ -846,21 +858,24 @@ async function fetchResults() {
         // Update session UI
         updateSessionUI(session, data.session2_results_published);
 
-        // Update Big Six
-        if (data.session2_results_published && prevBigSixData && prevBigSixData.length === 0 && data.big_six.length > 0) {
-            renderBigSix(data.big_six, session);
+        // Update Big Six only for the admin. Students use the public board.
+        if (IS_ADMIN_VIEW && data.big_six) {
+            if (data.session2_results_published && prevBigSixData && prevBigSixData.length === 0 && data.big_six.length > 0) {
+                renderBigSix(data.big_six, session);
+                prevBigSixData = data.big_six;
+            } else if (prevBigSixData && JSON.stringify(data.big_six.map(p=>p.total_votes)) !== JSON.stringify(prevBigSixData.map(p=>p.total_votes))) {
+                updateBigSixNumbers(data.big_six, session);
+            } else if (!prevBigSixData) {
+                renderBigSix(data.big_six, session);
+                prevBigSixData = data.big_six;
+            } else {
+                // Check for session change (e.g. session2 just closed)
+                const prevSession = prevBigSixData._session;
+                if (prevSession !== session) renderBigSix(data.big_six, session);
+            }
             prevBigSixData = data.big_six;
-        } else if (prevBigSixData && JSON.stringify(data.big_six.map(p=>p.total_votes)) !== JSON.stringify(prevBigSixData.map(p=>p.total_votes))) {
-            updateBigSixNumbers(data.big_six, session);
-        } else if (!prevBigSixData) {
-            renderBigSix(data.big_six, session);
-            prevBigSixData = data.big_six;
-        } else {
-            // Check for session change (e.g. session2 just closed)
-            const prevSession = prevBigSixData._session;
-            if (prevSession !== session) renderBigSix(data.big_six, session);
+            prevBigSixData._session = session;
         }
-        if (data.big_six) { prevBigSixData = data.big_six; prevBigSixData._session = session; }
 
         // Update delegates
         if (!prevDelegateData || JSON.stringify(data.delegates.map(p=>p.total_votes)) !== JSON.stringify(prevDelegateData?.map(p=>p.total_votes))) {
