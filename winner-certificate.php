@@ -23,6 +23,9 @@ if ($requestedElectionId > 0) {
     $election = $db->query("SELECT * FROM elections WHERE is_active=1 LIMIT 1")->fetch();
 }
 $electionId = $election ? (int)$election['election_id'] : 0;
+
+// Use the uploaded SEKU logo if present, else the built-in vector crest
+$logoFile = file_exists(__DIR__ . '/assets/seku-logo.png') ? 'assets/seku-logo.png' : 'assets/seku-logo.svg';
 $error      = '';
 $candidate  = null;
 $isAdminViewer = isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true;
@@ -85,8 +88,8 @@ if ($cidParam && $tokParam) {
             FROM candidates c
             JOIN students s ON c.student_id=s.student_id
             JOIN positions p ON c.position_id=p.position_id
-            JOIN schools sc ON s.school_id=sc.school_id
-            JOIN departments d ON s.dept_id=d.dept_id
+            LEFT JOIN schools sc ON s.school_id=sc.school_id
+            LEFT JOIN departments d ON s.dept_id=d.dept_id
             WHERE c.candidate_id=? AND p.election_id=?
               AND p.position_type='Big Six' AND c.is_winner=1
             LIMIT 1
@@ -135,8 +138,8 @@ if ($cidParam && $tokParam) {
             FROM candidates c
             JOIN students s ON c.student_id=s.student_id
             JOIN positions p ON c.position_id=p.position_id
-            JOIN schools sc ON s.school_id=sc.school_id
-            JOIN departments d ON s.dept_id=d.dept_id
+            LEFT JOIN schools sc ON s.school_id=sc.school_id
+            LEFT JOIN departments d ON s.dept_id=d.dept_id
             WHERE c.student_id=? AND p.election_id=?
               AND p.position_type='Big Six' AND c.is_winner=1
             LIMIT 1
@@ -207,7 +210,7 @@ if ($candidate) {
     $isBigSix = ($candidate['position_type'] === 'Big Six');
     $certNum = 'SEKU/' . date('Y') . '/' . str_pad($cid, 4, '0', STR_PAD_LEFT)
         . (!$isBigSix && $certificatePositionId > 0 ? '-D' . $certificatePositionId : '');
-    $posColor = $isBigSix ? '#0b2a4a' : ($candidate['school_color'] ?: '#0b2a4a');
+    $posColor = $isBigSix ? '#0a5a33' : ($candidate['school_color'] ?: '#0a5a33');
     $ini = strtoupper(substr(explode(' ',$candidate['full_name'])[0],0,1).substr(explode(' ',$candidate['full_name'],2)[1]??'',0,1));
 
     // Build unique QR code data — contains all winner details + verification URL
@@ -248,13 +251,13 @@ if ($candidate) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title><?= $candidate ? 'Election Certificate — '.htmlspecialchars($candidate['full_name']) : 'Certificate Error' ?></title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Inter',sans-serif;background:#e8ecf1;min-height:100vh}
+body{font-family:'Inter',sans-serif;background:#e7e3d6;min-height:100vh}
 
 /* Screen toolbar */
-.toolbar{background:#0b2a4a;color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.toolbar{background:linear-gradient(90deg,#053d22,#0a5a33);border-bottom:3px solid #f3b62b;color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
 .toolbar h1{font-size:14px;font-weight:700}
 .toolbar p{font-size:11px;opacity:.65;margin-top:2px}
 .tb-btns{display:flex;gap:8px}
@@ -264,77 +267,89 @@ body{font-family:'Inter',sans-serif;background:#e8ecf1;min-height:100vh}
 .cert-wrap{max-width:720px;margin:28px auto 60px;padding:0 16px}
 
 /* ── Certificate ─────────────────────────────────────────────────────── */
-.cert{background:#fff;border-radius:0;overflow:visible;box-shadow:0 8px 40px rgba(0,0,0,.15);position:relative}
+.cert{
+    background:#fffdf6;
+    background-image:radial-gradient(circle at 50% 0%,rgba(243,182,43,.10),transparent 62%);
+    overflow:hidden;
+    box-shadow:0 12px 48px rgba(5,45,25,.28);
+    position:relative;
+    border:1px solid #d9cfae
+}
 
-/* Decorative border */
+/* Decorative double border */
 .cert::before{
-    content:'';position:absolute;inset:8px;
-    border:2px solid rgba(244,180,0,.4);
-    border-radius:2px;pointer-events:none;z-index:1
+    content:'';position:absolute;inset:10px;
+    border:2.5px solid #0a5a33;
+    pointer-events:none;z-index:2
 }
 .cert::after{
-    content:'';position:absolute;inset:12px;
-    border:1px solid rgba(11,42,74,.1);
-    border-radius:1px;pointer-events:none;z-index:1
+    content:'';position:absolute;inset:16px;
+    border:1px solid #c9a03a;
+    pointer-events:none;z-index:2
 }
+.corner{position:absolute;width:30px;height:30px;z-index:3;pointer-events:none}
+.corner.tl{top:22px;left:22px;border-top:3px solid #f3b62b;border-left:3px solid #f3b62b}
+.corner.tr{top:22px;right:22px;border-top:3px solid #f3b62b;border-right:3px solid #f3b62b}
+.corner.bl{bottom:22px;left:22px;border-bottom:3px solid #f3b62b;border-left:3px solid #f3b62b}
+.corner.br{bottom:22px;right:22px;border-bottom:3px solid #f3b62b;border-right:3px solid #f3b62b}
 
-/* Header band */
-.cert-header{
-    background:linear-gradient(135deg,#0b2a4a 0%,#174a7c 50%,#0b2a4a 100%);
-    padding:28px 40px 24px;
-    text-align:center;
-    position:relative
-}
-.cert-header::after{
-    content:'';position:absolute;bottom:0;left:0;right:0;height:4px;
-    background:linear-gradient(90deg,#f4b400,#ffcc33,#f4b400)
-}
-.cert-uni-name{font-size:11px;font-weight:600;color:rgba(255,255,255,.7);text-transform:uppercase;letter-spacing:3px;margin-bottom:6px}
-.cert-title{font-family:'Playfair Display',serif;font-size:26px;font-weight:800;color:#f4b400;margin-bottom:6px;text-shadow:0 2px 8px rgba(0,0,0,.3)}
-.cert-subtitle{font-size:12px;color:rgba(255,255,255,.8);letter-spacing:1px;text-transform:uppercase}
-.cert-logo{position:absolute;top:50%;right:40px;transform:translateY(-50%);width:48px;height:48px;background:linear-gradient(135deg,#f4b400,#ffcc33);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px}
+/* Header */
+.cert-header{text-align:center;padding:26px 56px 0;position:relative;z-index:3}
+.cert-crest{width:84px;height:auto;display:block;margin:0 auto 10px;filter:drop-shadow(0 3px 5px rgba(5,45,25,.25))}
+.cert-uni-name{font-family:'Cinzel',Georgia,serif;font-size:14px;font-weight:700;color:#0a5a33;text-transform:uppercase;letter-spacing:2.6px;margin-bottom:4px}
+.cert-motto{font-family:Georgia,serif;font-style:italic;font-size:11.5px;color:#b8891a;letter-spacing:.4px}
+.cert-divider{display:flex;align-items:center;gap:9px;max-width:400px;margin:14px auto 12px}
+.cert-divider i{flex:1;height:1px}
+.cert-divider i.l{background:linear-gradient(90deg,transparent,#c9a03a)}
+.cert-divider i.r{background:linear-gradient(90deg,#c9a03a,transparent)}
+.cert-divider b{color:#c9a03a;font-size:11px;line-height:1}
+.cert-title{font-family:'Playfair Display',Georgia,serif;font-size:33px;font-weight:800;color:#0a3f25;line-height:1.1;margin-bottom:8px;letter-spacing:.3px}
+.cert-subtitle{font-size:10px;color:#8a7c58;letter-spacing:2.4px;text-transform:uppercase;font-weight:600}
 
 /* Body */
-.cert-body{padding:32px 40px}
+.cert-body{padding:22px 46px 30px;position:relative;z-index:3}
 
-.cert-presents{text-align:center;font-size:13px;color:#6b7280;margin-bottom:20px;letter-spacing:1px;text-transform:uppercase}
+.cert-presents{text-align:center;font-size:10.5px;color:#8a7c58;margin:6px 0 14px;letter-spacing:3px;text-transform:uppercase}
 
 /* Winner info area */
-.winner-box{display:flex;gap:24px;align-items:flex-start;background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:20px 24px;margin-bottom:24px}
-.winner-photo{width:90px;height:90px;border-radius:50%;object-fit:cover;border:4px solid <?= $candidate ? htmlspecialchars($posColor) : '#0b2a4a' ?>;flex-shrink:0}
-.winner-avatar{width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#0b2a4a,#174a7c);color:#fff;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.winner-box{display:flex;gap:22px;align-items:center;background:linear-gradient(180deg,#fbf7ea,#fffdf6);border:1px solid #e3dcc4;border-left:4px solid #0a5a33;padding:18px 22px;margin-bottom:20px}
+.winner-photo{width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid #c9a03a;box-shadow:0 0 0 3px #f7f4e6;flex-shrink:0}
+.winner-avatar{width:92px;height:92px;border-radius:50%;background:linear-gradient(135deg,#0a5a33,#127846);color:#f7e6b0;font-family:'Playfair Display',serif;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:3px solid #c9a03a}
 .winner-details{flex:1}
-.winner-name{font-family:'Playfair Display',serif;font-size:22px;font-weight:800;color:#0b2a4a;margin-bottom:4px}
-.winner-adm{font-size:12px;color:#6b7280;margin-bottom:10px}
-.winner-pos-badge{display:inline-flex;align-items:center;gap:6px;background:<?= $candidate ? htmlspecialchars($posColor) : '#0b2a4a' ?>;color:#fff;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700;margin-bottom:8px}
-.winner-meta{font-size:12px;color:#374151;line-height:1.8}
-.winner-meta strong{color:#0b2a4a}
+.winner-name{font-family:'Playfair Display',Georgia,serif;font-size:25px;font-weight:800;color:#0a3f25;margin-bottom:3px;line-height:1.15}
+.winner-adm{font-size:11.5px;color:#8a7c58;letter-spacing:.5px;margin-bottom:9px}
+.winner-pos-badge{display:inline-block;background:<?= $candidate ? htmlspecialchars($posColor) : '#0a5a33' ?>;color:#fdf6df;padding:5px 16px;border:1px solid #c9a03a;font-family:'Cinzel',Georgia,serif;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:9px}
+.winner-meta{font-size:11.5px;color:#4b4536;line-height:1.85}
+.winner-meta strong{color:#0a5a33;font-weight:700}
 
 /* Proclamation */
-.proclamation{background:linear-gradient(135deg,#f0f7ff,#eff6ff);border:1px solid #bfdbfe;border-radius:10px;padding:18px 24px;text-align:center;margin-bottom:24px}
-.proclamation p{font-size:13px;color:#1e40af;line-height:1.7}
-.proclamation strong{font-size:14px;color:#0b2a4a}
+.proclamation{border-top:1px solid #e6dfc8;border-bottom:1px solid #e6dfc8;padding:15px 6px;text-align:center;margin-bottom:20px}
+.proclamation p{font-family:Georgia,serif;font-size:12.5px;color:#3f3a2c;line-height:1.9}
+.proclamation strong{color:#0a5a33}
 
 /* Info grid */
-.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
-.info-cell{border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px}
-.info-cell .lbl{font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
-.info-cell .val{font-size:13px;font-weight:600;color:#0b2a4a}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #e6dfc8;margin-bottom:22px}
+.info-cell{padding:10px 14px;border-right:1px solid #e6dfc8;border-bottom:1px solid #e6dfc8;background:rgba(255,255,255,.6)}
+.info-cell .lbl{font-size:8.5px;font-weight:700;color:#9c8f6a;text-transform:uppercase;letter-spacing:1.6px;margin-bottom:3px}
+.info-cell .val{font-size:12px;font-weight:600;color:#0a3f25}
 
-/* QR + cert number area */
-.cert-footer-row{display:flex;gap:20px;align-items:flex-start;border-top:1px solid #e5e7eb;padding-top:20px;margin-top:4px}
-.qr-block{text-align:center;flex-shrink:0}
-.qr-block img{width:110px;height:110px;border:2px solid #0b2a4a;border-radius:8px;padding:4px}
-.qr-block .qr-lbl{font-size:9px;color:#6b7280;margin-top:5px;line-height:1.4}
-.cert-sigs{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+/* QR + signatures */
+.cert-footer-row{display:flex;gap:24px;align-items:flex-start;padding-top:4px}
+.qr-block{text-align:center;flex-shrink:0;width:126px}
+.qr-block img.qr-img{width:104px;height:104px;border:1px solid #c9a03a;padding:5px;background:#fff;display:block;margin:0 auto}
+.qr-block .qr-lbl{font-size:8.5px;color:#8a7c58;margin-top:6px;line-height:1.55;letter-spacing:.2px}
+.cert-seal{width:88px;height:88px;border-radius:50%;margin:14px auto 0;border:2px solid #c9a03a;background:radial-gradient(circle,#fdf3d6,#f7e7b8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:inset 0 0 0 3px #fffdf6}
+.cert-seal img{width:30px;height:auto}
+.cert-seal span{font-family:'Cinzel',Georgia,serif;font-size:5.6px;letter-spacing:.9px;color:#0a5a33;text-align:center;line-height:1.5;font-weight:700}
+.cert-sigs{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:22px 20px}
 .sig-block{text-align:center}
-.sig-line{border-bottom:1.5px solid #0b2a4a;margin-bottom:6px;height:36px}
-.sig-name{font-size:11px;font-weight:700;color:#0b2a4a}
-.sig-title{font-size:10px;color:#6b7280}
-.cert-num{font-size:10px;color:#9ca3af;margin-top:12px;text-align:center}
+.sig-line{border-bottom:1px solid #0a5a33;margin-bottom:5px;height:30px}
+.sig-name{font-family:'Cinzel',Georgia,serif;font-size:9.5px;font-weight:700;color:#0a3f25;letter-spacing:.7px;text-transform:uppercase}
+.sig-title{font-size:8.5px;color:#8a7c58;letter-spacing:.3px}
+.cert-num{font-size:9px;color:#9c8f6a;margin-top:16px;text-align:center;letter-spacing:.9px}
 
 /* Bottom band */
-.cert-band{background:linear-gradient(90deg,#f4b400,#ffcc33,#f4b400);height:6px}
+.cert-band{background:linear-gradient(90deg,#0a5a33,#127846,#0a5a33);height:12px;border-top:2px solid #f3b62b;border-bottom:2px solid #f3b62b}
 
 /* ── Error state ─────────────────────────────────────────────────────── */
 .error-page{text-align:center;padding:60px 30px;font-family:'Inter',sans-serif}
@@ -343,15 +358,14 @@ body{font-family:'Inter',sans-serif;background:#e8ecf1;min-height:100vh}
 
 /* ── Print ───────────────────────────────────────────────────────────── */
 @media print{
-    @page{size:A4;margin:10mm}
+    @page{size:A4;margin:8mm}
     body{background:#fff}
     .toolbar{display:none!important}
     .cert-wrap{max-width:100%;margin:0;padding:0}
-    .cert{box-shadow:none}
-    .cert-header{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .winner-pos-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .proclamation{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .cert-band{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .cert{box-shadow:none;border:1px solid #d9cfae}
+    .cert,.cert-header,.cert::before,.cert::after,.corner,.winner-pos-badge,.cert-seal,.cert-band{
+        -webkit-print-color-adjust:exact;print-color-adjust:exact
+    }
 }
 </style>
 </head>
@@ -391,13 +405,17 @@ body{font-family:'Inter',sans-serif;background:#e8ecf1;min-height:100vh}
 
 <div class="cert-wrap">
 <div class="cert">
+    <span class="corner tl"></span><span class="corner tr"></span>
+    <span class="corner bl"></span><span class="corner br"></span>
 
     <!-- Header -->
     <div class="cert-header">
-        <div class="cert-logo">🏛️</div>
+        <img src="<?= htmlspecialchars($logoFile) ?>" class="cert-crest" alt="SEKU logo">
         <div class="cert-uni-name">South Eastern Kenya University</div>
+        <div class="cert-motto">Arid to Green … Transforming Lives</div>
+        <div class="cert-divider"><i class="l"></i><b>◆</b><i class="r"></i></div>
         <div class="cert-title">Certificate of Election</div>
-        <div class="cert-subtitle">Students Council Elections · <?= htmlspecialchars($election['election_name']) ?></div>
+        <div class="cert-subtitle">Students Council Elections · <?= htmlspecialchars(preg_replace('/^.*?(\d{4}\/\d{4})$/u', '$1', $election['election_name'])) ?></div>
     </div>
 
     <div class="cert-body">
@@ -405,8 +423,9 @@ body{font-family:'Inter',sans-serif;background:#e8ecf1;min-height:100vh}
 
         <!-- Winner info -->
         <div class="winner-box">
-            <?php if ($candidate['passport_photo'] && file_exists($candidate['passport_photo'])): ?>
-            <img src="<?= htmlspecialchars($candidate['passport_photo']) ?>" class="winner-photo" alt="">
+            <?php $winnerPhoto = candidatePhotoDataUri($candidate['passport_photo'] ?? null); ?>
+            <?php if ($winnerPhoto): ?>
+            <img src="<?= htmlspecialchars($winnerPhoto, ENT_QUOTES) ?>" class="winner-photo" alt="Passport photo">
             <?php else: ?>
             <div class="winner-avatar"><?= $ini ?></div>
             <?php endif; ?>
@@ -417,8 +436,8 @@ body{font-family:'Inter',sans-serif;background:#e8ecf1;min-height:100vh}
                     <?= $isBigSix ? '🏆' : '🎓' ?> <?= htmlspecialchars($candidate['position_name']) ?>
                 </div>
                 <div class="winner-meta">
-                    <strong>School:</strong> <?= htmlspecialchars($candidate['school_name']) ?> &nbsp;|&nbsp;
-                    <strong>Department:</strong> <?= htmlspecialchars($candidate['dept_name']) ?><br>
+                    <strong>School:</strong> <?= htmlspecialchars((string)($candidate['school_name'] ?? 'Not recorded')) ?> &nbsp;|&nbsp;
+                    <strong>Department:</strong> <?= htmlspecialchars((string)($candidate['dept_name'] ?? 'Not recorded')) ?><br>
                     <strong>Year of Study:</strong> Year <?= $candidate['year_of_study'] ?> &nbsp;|&nbsp;
                     <strong>Gender:</strong> <?= htmlspecialchars($candidate['gender']) ?> &nbsp;|&nbsp;
                     <strong>Nationality:</strong> <?= htmlspecialchars($candidate['nationality'] ?? 'N/A') ?>
@@ -434,7 +453,7 @@ body{font-family:'Inter',sans-serif;background:#e8ecf1;min-height:100vh}
                 <?php if ($isBigSix): ?>
                 of the <strong>SEKU Students Council</strong>,
                 <?php else: ?>
-                of the <strong><?= htmlspecialchars($candidate['dept_name']) ?></strong>,
+                of the <strong><?= htmlspecialchars((string)($candidate['dept_name'] ?? '')) ?></strong>,
                 <?php endif; ?>
                 in the <?= htmlspecialchars($election['election_name']) ?>.<br>
                 This officer is duly mandated to represent students in all official capacities.
@@ -470,8 +489,12 @@ body{font-family:'Inter',sans-serif;background:#e8ecf1;min-height:100vh}
         <!-- QR + Signatures -->
         <div class="cert-footer-row">
             <div class="qr-block">
-                <img src="<?= htmlspecialchars('https://api.qrserver.com/v1/create-qr-code/?size=110x110&data='.rawurlencode($qrData).'&bgcolor=ffffff&color=0b2a4a&qzone=2&margin=0') ?>" alt="Verification QR Code">
+                <img class="qr-img" src="<?= htmlspecialchars('https://api.qrserver.com/v1/create-qr-code/?size=110x110&data='.rawurlencode($qrData).'&bgcolor=ffffff&color=0a5a33&qzone=2&margin=0') ?>" alt="Verification QR Code">
                 <div class="qr-lbl">Scan to verify · contains winner details<br><?= htmlspecialchars($certNum) ?></div>
+                <div class="cert-seal">
+                    <img src="<?= htmlspecialchars($logoFile) ?>" alt="">
+                    <span>SEKU ELECTORAL<br>COMMISSION<br>OFFICIAL SEAL</span>
+                </div>
             </div>
             <div class="cert-sigs">
                 <div class="sig-block">
