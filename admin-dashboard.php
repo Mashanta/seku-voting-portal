@@ -975,6 +975,31 @@ if ($electionId) {
         $totalSpoilt += (int)$row['blank_count'] + (int)$row['partial_count'];
     }
 }
+
+// ── Current / next activity for the Chief Registrar ───────────────────────────
+// The dashboard shows one highlighted step and takes the Registrar straight to it.
+$currentActivity = null;
+if (!$electionId) {
+    $currentActivity = ['id' => 'new-election-year', 'title' => 'Start a new election year', 'detail' => 'No active election exists yet. Create the new cycle first.'];
+} elseif (!$electionConstitutionReady) {
+    $currentActivity = ['id' => 'constitution-management', 'title' => 'Publish the ' . $currentElectionYear . ' constitution', 'detail' => 'Applications stay blocked until the current-year constitution is uploaded.'];
+} elseif (empty($semesterSchedule)) {
+    $currentActivity = ['id' => 'semester-schedule', 'title' => 'Save the election calendar', 'detail' => 'Set the semester dates so the application and voting windows can run.'];
+} elseif ($voteSession === 'none' && !$appOpen) {
+    $currentActivity = ['id' => 'application-period', 'title' => 'Open applications', 'detail' => 'Students cannot apply yet. Open the application window when the constitution and calendar are ready.'];
+} elseif ($voteSession === 'none' && $awaitingRegistrar > 0) {
+    $currentActivity = ['id' => 'candidate-management', 'title' => 'Review ' . $awaitingRegistrar . ' applicant(s)', 'detail' => 'Confirm or reject each approved applicant with a reason before voting starts.'];
+} elseif ($voteSession === 'none') {
+    $currentActivity = ['id' => 'vote-session-control', 'title' => 'Open Vote Session 1', 'detail' => 'Applications are closed. Start delegate voting when the applicant review is complete.'];
+} elseif ($voteSession === 'session1') {
+    $currentActivity = ['id' => 'vote-session-control', 'title' => 'Close Vote Session 1', 'detail' => 'Delegate voting is open. Close the session when voting ends to set the winners.'];
+} elseif ($voteSession === 'session1_closed') {
+    $currentActivity = ['id' => 'vote-session-control', 'title' => 'Open Vote Session 2', 'detail' => 'Delegate winners are set. Announce Session 1 results, then open Big Six voting.'];
+} elseif ($voteSession === 'session2') {
+    $currentActivity = ['id' => 'vote-session-control', 'title' => 'Close Vote Session 2', 'detail' => 'Big Six voting is open. Close the session when voting ends to finalise the election.'];
+} else {
+    $currentActivity = ['id' => 'vote-session-control', 'title' => 'Announce the final results', 'detail' => 'Both sessions are closed. Publish the results and download the results report PDF.'];
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -989,7 +1014,7 @@ if ($electionId) {
 body{display:flex;background:#f0f2f5;min-height:100vh}
 
 /* ── Sidebar ─────────────────────────────────────────────────────────────── */
-.sidebar{width:230px;min-height:100vh;background:linear-gradient(180deg,#0b2a4a,#081f36);color:#fff;padding:18px 14px;position:fixed;top:0;left:0;display:flex;flex-direction:column;z-index:100;box-shadow:4px 0 20px rgba(0,0,0,.15)}
+.sidebar{width:208px;min-height:100vh;background:linear-gradient(180deg,#0b2a4a,#081f36);color:#fff;padding:16px 12px;position:fixed;top:0;left:0;display:flex;flex-direction:column;z-index:100;box-shadow:4px 0 20px rgba(0,0,0,.15)}
 .logo{display:flex;align-items:center;gap:10px;margin-bottom:24px}
 .logo-box{width:34px;height:34px;background:linear-gradient(135deg,#f4b400,#ffcc33);border-radius:9px;display:flex;align-items:center;justify-content:center}
 .logo-box i{color:#0b2a4a;width:18px;height:18px}
@@ -1009,7 +1034,36 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
 .logout-btn i{width:14px;height:14px}
 
 /* ── Main ────────────────────────────────────────────────────────────────── */
-.main{margin-left:230px;width:calc(100% - 230px);padding:24px}
+.main{margin-left:208px;width:calc(100% - 208px);padding:24px}
+
+/* ── Phones and small tablets: sidebar becomes a compact top bar ────────────── */
+@media(max-width:900px){
+    body{display:block}
+    .sidebar{position:sticky;width:100%;min-height:0;height:auto;padding:10px 12px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+    .logo{margin-bottom:0;min-width:0;flex:1 1 auto}
+    .logo-box{width:28px;height:28px;border-radius:7px}
+    .logo-box i{width:15px;height:15px}
+    .logo-text{font-size:12px;line-height:1.2}
+    .nav-section{display:none}
+    .nav{order:4;width:100%;display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+    .nav::-webkit-scrollbar{height:4px}
+    .nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:99px}
+    .nav::-webkit-scrollbar-track{background:transparent}
+    .nav a{margin-bottom:0;flex:0 0 auto;white-space:nowrap;padding:7px 10px;font-size:11.5px;background:rgba(255,255,255,.07)}
+    .user-section{margin:0;border:0;padding:0;display:flex;align-items:center;gap:8px;flex:0 0 auto;flex-direction:row}
+    .user-card{margin-bottom:0;gap:8px}
+    .user-avatar{width:28px;height:28px;font-size:11px}
+    .user-name{font-size:11px;line-height:1.3}
+    .user-role{display:none}
+    .logout-btn{width:auto;padding:6px 9px;font-size:11px;gap:5px;white-space:nowrap}
+    .main{margin-left:0;width:100%;padding:16px 12px}
+    .page-header h1{font-size:19px}
+}
+@media(max-width:560px){
+    .user-card>div:not(.user-avatar){display:none}
+    .nav a{font-size:11px;padding:6px 9px}
+    .main{padding:14px 10px}
+}
 .page-header{margin-bottom:20px;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .page-header h1{font-size:22px;font-weight:800;color:#0b2a4a;margin-bottom:3px}
 .page-header p{font-size:13px;color:#6c7a89}
@@ -1164,6 +1218,16 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
         .section-signoff .signoff-signature-label{display:block;font-size:11px;font-weight:700;color:#334155;margin-bottom:5px}
         .section-signoff .activity-signature{width:min(440px,100%);padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:13px}
 
+/* ── Current / next activity banner ───────────────────────────────────────── */
+.current-activity{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,#0b2a4a,#174a7c);color:#fff;border-radius:12px;padding:14px 18px;margin-bottom:18px;box-shadow:0 4px 14px rgba(11,42,74,.18)}
+.current-activity .ca-tag{background:#f4b400;color:#0b2a4a;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;padding:4px 9px;border-radius:20px;white-space:nowrap}
+.current-activity .ca-text{flex:1;min-width:220px;line-height:1.45}
+.current-activity .ca-text strong{display:block;font-size:14px;margin-bottom:2px}
+.current-activity .ca-text span{font-size:12px;opacity:.85}
+.current-activity a{background:#fff;color:#0b2a4a;font-weight:700;text-decoration:none;font-size:12px;padding:8px 14px;border-radius:8px;white-space:nowrap}
+.current-activity a:hover{background:#f4b400}
+.section-card.is-current-activity{outline:3px solid #f4b400;outline-offset:2px}
+
 /* ── Spin animation (used for loading states) ─────────────────────────────── */
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 </style>
@@ -1210,6 +1274,17 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
         <a href="public-results.php" target="_blank" class="btn btn-sm" style="background:linear-gradient(135deg,#f4b400,#d97706);color:#0b2a4a"><i data-lucide="tv-2"></i> Public Results Board</a>
         <a href="election-report.php" target="_blank" class="btn btn-sm" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff"><i data-lucide="file-text"></i> Results Report PDF</a>
     </div>
+
+    <?php if ($currentActivity): ?>
+    <div class="current-activity" id="currentActivityBanner" data-target="<?= htmlspecialchars($currentActivity['id'], ENT_QUOTES) ?>" role="status">
+        <span class="ca-tag">Current / next activity</span>
+        <div class="ca-text">
+            <strong><?= htmlspecialchars($currentActivity['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></strong>
+            <span><?= htmlspecialchars($currentActivity['detail'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+        </div>
+        <a href="#<?= htmlspecialchars($currentActivity['id'], ENT_QUOTES) ?>" onclick="document.getElementById('<?= htmlspecialchars($currentActivity['id'], ENT_QUOTES) ?>').scrollIntoView({behavior:'smooth',block:'start'});return false;">Go to this activity</a>
+    </div>
+    <?php endif; ?>
 
     <?php if ($success): ?>
     <div class="alert alert-success"><i data-lucide="check-circle"></i><?= htmlspecialchars($success) ?></div>
@@ -1586,7 +1661,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <!-- APPLICATION PERIOD CONTROL                                            -->
     <!-- ══════════════════════════════════════════════════════════════════════ -->
     <?php if ($electionId): ?>
-    <div class="section-card" style="border-left:4px solid <?= $appOpen ? '#16a34a' : '#dc2626' ?>">
+    <div class="section-card" id="application-period" style="border-left:4px solid <?= $appOpen ? '#16a34a' : '#dc2626' ?>">
         <h2><i data-lucide="file-text"></i> Candidate Application Period</h2>
         <p>Control when students can submit candidacy applications (delegates and Big Six). Applications cannot be reopened once Vote Session 1 starts.</p>
         <?php adminActivitySignoff('applications', 'application period'); ?>
@@ -1806,7 +1881,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <!-- VOTE SESSION CONTROL                                                  -->
     <!-- ══════════════════════════════════════════════════════════════════════ -->
     <?php if ($electionId): ?>
-    <div class="section-card">
+    <div class="section-card" id="vote-session-control">
         <h2><i data-lucide="settings"></i> Vote Session Control</h2>
         <p>Open, close, and schedule each voting session. You can set automatic open/close times or control them manually.</p>
         <?php adminActivitySignoff('vote-sessions', 'vote session'); ?>
@@ -2173,7 +2248,7 @@ body{display:flex;background:#f0f2f5;min-height:100vh}
     <!-- ══════════════════════════════════════════════════════════════════════ -->
     <!-- NEW ELECTION YEAR RESET                                               -->
     <!-- ══════════════════════════════════════════════════════════════════════ -->
-    <div class="section-card">
+    <div class="section-card" id="new-election-year">
         <h2><i data-lucide="refresh-ccw"></i> New Election Year</h2>
         <p>Start a fresh election cycle. Its year label is generated from the current Africa/Nairobi calendar year (for example, 2026/2027, then 2027/2028). The Chief Registrar must start the cycle; it does not reset automatically at year rollover because previous election participation and signed activity records are cleared, and every student must report to school again before voting.</p>
         <?php adminActivitySignoff('new-election-year', 'new election year'); ?>
@@ -2651,6 +2726,25 @@ if (S1_END > 0 || S2_END > 0 || APP_CLOSE > 0 || APP_OPEN > 0) {
 <?php if (in_array($voteSession, ['session1','session2'])): ?>
 setInterval(() => location.reload(), 30000);
 <?php endif; ?>
+
+// ── Take the Chief Registrar to the current / next activity ───────────────────
+(function () {
+    const banner = document.getElementById('currentActivityBanner');
+    if (!banner) return;
+    const targetId = banner.dataset.target || '';
+    const target = document.getElementById(targetId);
+    if (!target) return;
+    target.classList.add('is-current-activity');
+    if (window.location.hash) return;
+    const key = 'sekuActivityFocus:' + targetId;
+    try {
+        if (window.sessionStorage.getItem(key)) return;
+        window.sessionStorage.setItem(key, '1');
+    } catch (e) { /* storage may be blocked; still scroll once */ }
+    window.setTimeout(function () {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 600);
+})();
 </script>
 </body>
 </html>
