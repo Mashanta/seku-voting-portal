@@ -188,7 +188,7 @@ $positionId = $position ? $position['position_id'] : 0;
 body{display:flex;background:#f4f6f9;min-height:100vh}
 
 /* SIDEBAR */
-.sidebar{width:220px;min-height:100vh;background:linear-gradient(180deg,#0b2a4a,#081f36);color:#fff;padding:18px 14px;position:fixed;top:0;left:0;display:flex;flex-direction:column;z-index:100;box-shadow:4px 0 20px rgba(0,0,0,.15)}
+.sidebar{width:198px;min-height:100vh;background:linear-gradient(180deg,#0b2a4a,#081f36);color:#fff;padding:16px 12px;position:fixed;top:0;left:0;display:flex;flex-direction:column;z-index:100;box-shadow:4px 0 20px rgba(0,0,0,.15)}
 .logo{display:flex;align-items:center;gap:10px;margin-bottom:24px}
 .logo-box{width:34px;height:34px;background:linear-gradient(135deg,#f4b400,#ffcc33);border-radius:9px;display:flex;align-items:center;justify-content:center}
 .logo-box i{color:#0b2a4a;width:18px;height:18px}
@@ -212,7 +212,36 @@ body{display:flex;background:#f4f6f9;min-height:100vh}
 .logout-btn i{width:14px;height:14px}
 
 /* MAIN */
-.main{margin-left:220px;width:calc(100% - 220px);padding:24px}
+.main{margin-left:198px;width:calc(100% - 198px);padding:24px}
+
+/* ── Phones and small tablets: sidebar becomes a compact top bar ────────────── */
+@media(max-width:900px){
+    body{display:block}
+    .sidebar{position:sticky;width:100%;min-height:0;height:auto;padding:10px 12px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+    .logo{margin-bottom:0;min-width:0;flex:1 1 auto}
+    .logo-box{width:28px;height:28px;border-radius:7px}
+    .logo-box i{width:15px;height:15px}
+    .logo-text{font-size:12px;line-height:1.2}
+    .nav-section{display:none}
+    .nav{order:4;width:100%;display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+    .nav::-webkit-scrollbar{height:4px}
+    .nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:99px}
+    .nav::-webkit-scrollbar-track{background:transparent}
+    .nav a{margin-bottom:0;flex:0 0 auto;white-space:nowrap;padding:7px 10px;font-size:11.5px;background:rgba(255,255,255,.07)}
+    .user-section{margin:0;border:0;padding:0;display:flex;align-items:center;gap:8px;flex:0 0 auto}
+    .user-card{margin-bottom:0;gap:8px}
+    .user-avatar{width:28px;height:28px;font-size:11px}
+    .user-name{font-size:11px;line-height:1.3}
+    .user-sub,.user-role,.user-admission{display:none}
+    .logout-btn{width:auto;padding:6px 9px;font-size:11px;gap:5px;white-space:nowrap}
+    .main{margin-left:0;width:100%;padding:16px 12px}
+    .page-header h1{font-size:19px}
+}
+@media(max-width:560px){
+    .user-card>div:not(.user-avatar){display:none}
+    .nav a{font-size:11px;padding:6px 9px}
+    .main{padding:14px 10px}
+}
 .page-header{margin-bottom:18px}
 .page-header h1{font-size:22px;font-weight:700;color:#0b2a4a;margin-bottom:4px}
 .page-header p{font-size:13px;color:#6c7a89}
