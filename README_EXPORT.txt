@@ -23,8 +23,10 @@ schedules nominations, campaigns, voting, and results in Semester 1 as requested
 The supplied August 2023 Constitution places some SGC activities in Semester 2;
 upload a formally amended Constitution before using the changed schedule officially.
 
-Candidate approval remains automatic and rules-based; the admin panel cannot approve
-or reject applications. The local machine-learning feature is a separate, advisory
+Candidate eligibility and first approval remain automatic and rules-based. After the
+system approves an applicant, the Chief Registrar can confirm the application or
+reject it with a required reason before voting starts. If no rejection is made, the
+election continues normally. The local machine-learning feature is a separate, advisory
 data-quality review. It scores aggregate department rates only (missing contact
 details, missing published results, and unknown registration status); it does not
 read individual student rows or influence eligibility, votes, candidate approval,
