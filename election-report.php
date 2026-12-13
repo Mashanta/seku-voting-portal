@@ -19,14 +19,15 @@ if (!$electionId) { die('<p style="font-family:sans-serif;padding:40px">No activ
 $bsStmt = $db->prepare("
     SELECT c.candidate_id, c.passport_photo, c.vice_chair_name, c.vice_chair_admission,
            (s.first_name || ' ' || s.surname) AS full_name,
-           s.admission_number, s.year_of_study, s.grade, s.gender, s.tribe,
-           sc.school_name,
+           s.admission_number, s.year_of_study, s.grade, s.gender, s.tribe, s.nationality,
+           sc.school_name, d.dept_name,
            p.position_name, p.position_id,
            COUNT(v.vote_id) AS vote_count
     FROM candidates c
     JOIN students   s  ON c.student_id  = s.student_id
     JOIN positions  p  ON c.position_id = p.position_id
-    JOIN schools    sc ON s.school_id   = sc.school_id
+    LEFT JOIN schools    sc ON s.school_id = sc.school_id
+    LEFT JOIN departments d ON s.dept_id   = d.dept_id
     LEFT JOIN votes v  ON v.candidate_id = c.candidate_id AND v.election_id = p.election_id
     WHERE p.election_id = ? AND p.position_type = 'Big Six' AND c.is_winner = 1
     GROUP BY c.candidate_id ORDER BY p.position_id
@@ -84,6 +85,9 @@ function qrUrl(string $data, int $size = 160, string $color = '0b2a4a'): string 
 }
 
 $reportQrData = $baseUrl . '/results.php';
+
+// Use the uploaded SEKU logo if present, else the built-in vector crest
+$logoFile = file_exists(__DIR__ . '/assets/seku-logo.png') ? 'assets/seku-logo.png' : 'assets/seku-logo.svg';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -110,13 +114,16 @@ body{font-family:'Inter',Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;font-
 /* ── Report document ────────────────────────────────────────────────────── */
 .report{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.1)}
 
-.report-header{background:linear-gradient(135deg,#0b2a4a 0%,#174a7c 60%,#1e5a9c 100%);color:#fff;padding:32px 40px;display:flex;align-items:center;justify-content:space-between}
+.report-header{background:linear-gradient(135deg,#053d22 0%,#0a5a33 55%,#127846 100%);color:#fff;padding:28px 40px 26px;display:flex;align-items:center;justify-content:space-between;border-bottom:4px solid #f3b62b}
 .rh-left{flex:1}
-.rh-seal{width:56px;height:56px;background:linear-gradient(135deg,#f4b400,#ffcc33);border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;font-size:26px}
-.rh-title{font-size:22px;font-weight:800;margin-bottom:4px}
-.rh-sub{font-size:13px;opacity:.8;margin-bottom:12px}
+.rh-brand{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.rh-crest{width:58px;height:65px;flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+.rh-uni{font-size:13px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#fff}
+.rh-motto{font-family:Georgia,serif;font-style:italic;font-size:11px;color:#ffd75e;margin-top:3px}
+.rh-title{font-size:21px;font-weight:800;margin-bottom:4px}
+.rh-sub{font-size:12.5px;opacity:.85;margin-bottom:12px}
 .rh-tags{display:flex;gap:8px;flex-wrap:wrap}
-.rh-tag{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);padding:3px 10px;border-radius:20px;font-size:11px}
+.rh-tag{background:rgba(255,255,255,.14);border:1px solid rgba(243,182,43,.55);padding:3px 10px;border-radius:20px;font-size:11px}
 .rh-qr{text-align:center;padding-left:30px}
 .rh-qr img{width:100px;height:100px;border-radius:8px;background:#fff;padding:6px}
 .rh-qr p{font-size:10px;opacity:.7;margin-top:6px}
@@ -124,20 +131,20 @@ body{font-family:'Inter',Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;font-
 .report-body{padding:32px 40px}
 
 /* ── Section headers ────────────────────────────────────────────────────── */
-.sec-hdr{display:flex;align-items:center;gap:10px;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #0b2a4a}
+.sec-hdr{display:flex;align-items:center;gap:10px;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #0a5a33}
 .sec-hdr-icon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
-.sec-hdr h2{font-size:16px;font-weight:800;color:#0b2a4a}
+.sec-hdr h2{font-size:16px;font-weight:800;color:#0a3f25}
 .sec-hdr p{font-size:11px;color:#6b7280;margin-top:2px}
 
 /* ── Big Six winner cards ───────────────────────────────────────────────── */
 .bs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:36px}
 @media(max-width:700px){.bs-grid{grid-template-columns:1fr 1fr}}
 .bs-card{border:2px solid #e5e7eb;border-radius:12px;padding:18px 14px;text-align:center;position:relative;background:#fafbfc}
-.bs-card.has-winner{border-color:#0b2a4a;background:linear-gradient(180deg,#f0f7ff,#fff)}
+.bs-card.has-winner{border-color:#0a5a33;background:linear-gradient(180deg,#f1f9f3,#fff)}
 .bs-card-pos{font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
-.bs-photo{width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid #0b2a4a;margin:0 auto 10px;display:block}
+.bs-photo{width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid #127846;margin:0 auto 10px;display:block}
 .bs-avatar{width:70px;height:70px;border-radius:50%;background:linear-gradient(135deg,#0b2a4a,#174a7c);color:#fff;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
-.bs-name{font-size:13px;font-weight:800;color:#0b2a4a;margin-bottom:2px}
+.bs-name{font-size:13px;font-weight:800;color:#0a3f25;margin-bottom:2px}
 .bs-adm{font-size:10px;color:#6b7280;margin-bottom:4px}
 .bs-votes{font-size:11px;color:#16a34a;font-weight:700;margin-bottom:10px}
 .bs-qr{margin:8px auto 0}
@@ -148,7 +155,7 @@ body{font-family:'Inter',Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;font-
 
 /* ── Delegates table ────────────────────────────────────────────────────── */
 .school-block{margin-bottom:24px}
-.school-label{font-size:12px;font-weight:700;color:#0b2a4a;background:#f0f7ff;padding:8px 12px;border-radius:6px;margin-bottom:8px;border-left:3px solid #0b2a4a}
+.school-label{font-size:12px;font-weight:700;color:#0a3f25;background:#f1f9f3;padding:8px 12px;border-radius:6px;margin-bottom:8px;border-left:3px solid #127846}
 .del-table{width:100%;border-collapse:collapse}
 .del-table th{background:#f8fafc;font-size:10px;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;text-align:left;border-bottom:1px solid #e5e7eb}
 .del-table td{padding:8px 10px;border-bottom:1px solid #f3f4f6;font-size:12px;vertical-align:middle}
@@ -160,12 +167,12 @@ body{font-family:'Inter',Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;font-
 /* ── Stats bar ──────────────────────────────────────────────────────────── */
 .stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;background:#f8fafc;border-radius:10px;padding:16px;margin-bottom:28px;border:1px solid #e5e7eb}
 .stat-item{text-align:center}
-.stat-item .n{font-size:24px;font-weight:800;color:#0b2a4a}
+.stat-item .n{font-size:24px;font-weight:800;color:#0a5a33}
 .stat-item .l{font-size:10px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
 
 /* ── Report footer ──────────────────────────────────────────────────────── */
-.report-footer{background:#f8fafc;border-top:1px solid #e5e7eb;padding:18px 40px;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#6b7280}
-.rf-seal{font-size:11px;color:#0b2a4a;font-weight:600}
+.report-footer{background:#f7fbf8;border-top:3px solid #127846;padding:18px 40px;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#6b7280}
+.rf-seal{font-size:11px;color:#0a5a33;font-weight:700;letter-spacing:.4px}
 
 /* ── PRINT overrides ────────────────────────────────────────────────────── */
 @media print {
@@ -204,7 +211,13 @@ body{font-family:'Inter',Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;font-
     <!-- Report header -->
     <div class="report-header">
         <div class="rh-left">
-            <div class="rh-seal">🏛️</div>
+            <div class="rh-brand">
+                <img src="<?= htmlspecialchars($logoFile) ?>" class="rh-crest" alt="SEKU logo">
+                <div>
+                    <div class="rh-uni">South Eastern Kenya University</div>
+                    <div class="rh-motto">Arid to Green … Transforming Lives</div>
+                </div>
+            </div>
             <div class="rh-title"><?= htmlspecialchars($election['election_name']) ?></div>
             <div class="rh-sub">Official Election Results — South Eastern Kenya University</div>
             <div class="rh-tags">
@@ -257,13 +270,16 @@ body{font-family:'Inter',Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;font-
             <?php endif; ?>
             <div class="bs-card-pos"><?= htmlspecialchars($posName) ?></div>
             <?php if ($w): ?>
-                <?php if ($w['passport_photo'] && file_exists($w['passport_photo'])): ?>
-                <img src="<?= htmlspecialchars($w['passport_photo']) ?>" class="bs-photo" alt="">
+                <?php $bsPhoto = candidatePhotoDataUri($w['passport_photo'] ?? null); ?>
+                <?php if ($bsPhoto): ?>
+                <img src="<?= htmlspecialchars($bsPhoto, ENT_QUOTES) ?>" class="bs-photo" alt="Passport photo">
                 <?php else: ?>
                 <div class="bs-avatar"><?= $ini ?></div>
                 <?php endif; ?>
                 <div class="bs-name"><?= htmlspecialchars($w['full_name']) ?></div>
                 <div class="bs-adm"><?= htmlspecialchars($w['admission_number']) ?></div>
+                <div class="bs-adm"><?= htmlspecialchars((string)($w['school_name'] ?? 'School not recorded')) ?><?= !empty($w['dept_name']) ? ' · ' . htmlspecialchars($w['dept_name']) : '' ?></div>
+                <div class="bs-adm">Year <?= (int)$w['year_of_study'] ?> · <?= htmlspecialchars((string)($w['gender'] ?? '')) ?><?= !empty($w['nationality']) ? ' · ' . htmlspecialchars($w['nationality']) : '' ?></div>
                 <div class="bs-votes">🗳️ <?= (int)$w['vote_count'] ?> vote(s)</div>
                 <?php if (!empty($w['vice_chair_name'])): ?>
                 <div style="font-size:10px;color:#1e40af;margin-bottom:6px">VC: <?= htmlspecialchars($w['vice_chair_name']) ?></div>
@@ -315,8 +331,9 @@ body{font-family:'Inter',Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;font-
                 ?>
                 <tr>
                     <td>
-                        <?php if ($d['passport_photo'] && file_exists($d['passport_photo'])): ?>
-                        <img src="<?= htmlspecialchars($d['passport_photo']) ?>" class="del-photo" alt="">
+                        <?php $delPhoto = candidatePhotoDataUri($d['passport_photo'] ?? null); ?>
+                        <?php if ($delPhoto): ?>
+                        <img src="<?= htmlspecialchars($delPhoto, ENT_QUOTES) ?>" class="del-photo" alt="Passport photo">
                         <?php else: ?>
                         <div class="del-avatar"><?= $ini ?></div>
                         <?php endif; ?>
