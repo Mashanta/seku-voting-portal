@@ -5,13 +5,17 @@ FROM php:8.2-cli
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libsqlite3-dev \
     libzip-dev \
+    libjpeg62-turbo-dev \
+    libpng-dev \
+    libwebp-dev \
     pkg-config \
     unzip \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-# Install PHP extensions
-RUN docker-php-ext-install pdo_sqlite zip
+# Install PHP extensions. GD lets the applicant PDF embed passport photos.
+RUN docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_sqlite zip gd
 
 WORKDIR /app
 
