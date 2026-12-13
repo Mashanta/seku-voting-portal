@@ -24,8 +24,20 @@ if ($requestedElectionId > 0) {
 }
 $electionId = $election ? (int)$election['election_id'] : 0;
 
-// Use the uploaded SEKU logo if present, else the built-in vector crest
-$logoFile = file_exists(__DIR__ . '/assets/seku-logo.png') ? 'assets/seku-logo.png' : 'assets/seku-logo.svg';
+// Use the uploaded SEKU logo if present, else the built-in vector crest.
+// The logo may sit in the project root or in assets/ (GitHub web upload
+// has no folder button, so the root location is allowed too).
+$logoFile = 'assets/seku-logo.svg';
+foreach ([
+    'seku-logo.png', 'seku-logo.PNG', 'seku-logo.jpg', 'seku-logo.JPG', 'seku-logo.jpeg', 'seku-logo.JPEG',
+    'assets/seku-logo.png', 'assets/seku-logo.PNG', 'assets/seku-logo.jpg', 'assets/seku-logo.JPG',
+    'assets/seku-logo.jpeg', 'assets/seku-logo.JPEG',
+] as $logoCandidate) {
+    if (file_exists(__DIR__ . '/' . $logoCandidate)) {
+        $logoFile = $logoCandidate;
+        break;
+    }
+}
 $error      = '';
 $candidate  = null;
 $isAdminViewer = isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true;
