@@ -108,6 +108,16 @@ function applySchemaUpgrades(PDO $pdo): void {
     if (!in_array('is_winner', $cols)) {
         $pdo->exec("ALTER TABLE candidates ADD COLUMN is_winner INTEGER DEFAULT 0");
     }
+    foreach ([
+        'registrar_review_status' => "TEXT DEFAULT 'Pending'",
+        'registrar_review_reason' => 'TEXT',
+        'registrar_reviewed_at'   => 'TEXT',
+        'registrar_reviewed_by'   => 'TEXT',
+    ] as $column => $definition) {
+        if (!in_array($column, $cols, true)) {
+            $pdo->exec("ALTER TABLE candidates ADD COLUMN {$column} {$definition}");
+        }
+    }
 
     // Elections: add vote session columns
     $ecols = array_column($pdo->query("PRAGMA table_info(elections)")->fetchAll(), 'name');
@@ -1177,6 +1187,10 @@ function initSchema(PDO $pdo): void {
         passport_photo       TEXT,
         application_status   TEXT DEFAULT 'Pending',
         rejection_reason     TEXT,
+        registrar_review_status TEXT DEFAULT 'Pending',
+        registrar_review_reason TEXT,
+        registrar_reviewed_at   TEXT,
+        registrar_reviewed_by   TEXT,
         vice_chair_admission TEXT DEFAULT NULL,
         vice_chair_name      TEXT DEFAULT NULL,
         is_winner            INTEGER DEFAULT 0,
