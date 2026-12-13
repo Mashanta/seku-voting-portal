@@ -29,6 +29,13 @@ if ($loginCsrf === '') {
     $_SESSION['admin_login_csrf'] = $loginCsrf;
 }
 
+// Official SEKU banner (crest, university name and motto).
+$bannerFile = 'assets/seku-banner.jpg';
+foreach (['assets/seku-banner.jpg', 'assets/seku-banner.JPG', 'assets/seku-banner.png',
+          'seku-banner.jpg', 'seku-banner.JPG', 'seku-banner.png'] as $bannerCandidate) {
+    if (file_exists(__DIR__ . '/' . $bannerCandidate)) { $bannerFile = $bannerCandidate; break; }
+}
+
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $uname = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
@@ -69,8 +76,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .brand-panel:before,.brand-panel:after{content:'';position:absolute;z-index:-1;border:1px solid rgba(244,180,0,.17);border-radius:50%;pointer-events:none}
         .brand-panel:before{width:390px;height:390px;right:-220px;top:80px;box-shadow:0 0 0 28px rgba(244,180,0,.035),0 0 0 58px rgba(244,180,0,.025)}
         .brand-panel:after{width:250px;height:250px;left:-155px;bottom:-125px;background:rgba(255,255,255,.025)}
-        .brand-mark{width:58px;height:58px;border:1px solid rgba(244,180,0,.45);border-radius:17px;background:linear-gradient(145deg,rgba(244,180,0,.19),rgba(255,255,255,.05));display:grid;place-items:center;box-shadow:inset 0 1px rgba(255,255,255,.18)}
-        .brand-mark i{width:27px;height:27px;color:#f4b400}
+        .brand-banner{display:inline-block;align-self:flex-start;max-width:100%;background:#fff;border-radius:13px;padding:10px 13px;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+        .brand-banner img{display:block;width:100%;max-width:300px;height:auto}
         .brand-copy{margin-top:58px}
         .brand-eyebrow{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#f4c64d;margin-bottom:15px}
         .brand-title{font-family:Georgia,serif;font-size:35px;font-weight:500;line-height:1.16;letter-spacing:-.5px;margin-bottom:14px}
@@ -107,14 +114,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .student-link a{display:inline-flex;align-items:center;justify-content:center;gap:7px;color:#526579;text-decoration:none;font-size:11px;font-weight:600}
         .student-link a:hover{color:#0b2a4a}
         .student-link i{width:14px;height:14px}
-        @media(max-width:720px){body{padding:14px}.login-layout{grid-template-columns:1fr;max-width:480px;min-height:0;border-radius:17px}.brand-panel{padding:24px 27px 22px;min-height:188px}.brand-copy{margin-top:22px}.brand-title{font-size:25px;margin-bottom:7px}.brand-description{font-size:11px;line-height:1.55}.brand-mark{width:43px;height:43px;border-radius:13px}.brand-footer{display:none}.card{padding:31px 27px 26px}.logo-wrap{margin-bottom:21px}.logo-box{display:none}.logo-title{font-size:25px}.admin-badge{margin-top:11px}}
+        @media(max-width:720px){body{padding:14px}.login-layout{grid-template-columns:1fr;max-width:480px;min-height:0;border-radius:17px}.brand-panel{padding:24px 27px 22px;min-height:188px}.brand-copy{margin-top:20px}.brand-title{font-size:25px;margin-bottom:7px}.brand-description{font-size:11px;line-height:1.55}.brand-banner{padding:9px 11px}.brand-banner img{max-width:235px}.brand-footer{display:none}.card{padding:31px 27px 26px}.logo-wrap{margin-bottom:21px}.logo-box{display:none}.logo-title{font-size:25px}.admin-badge{margin-top:11px}}
         @media(max-width:380px){.brand-panel{padding:20px}.card{padding:27px 20px 22px}}
     </style>
 </head>
 <body>
     <main class="login-layout">
       <aside class="brand-panel" aria-label="SEKU Electoral Commission">
-        <div class="brand-mark"><i data-lucide="landmark"></i></div>
+        <div class="brand-banner">
+            <img src="<?= htmlspecialchars($bannerFile) ?>" alt="South Eastern Kenya University — Arid to Green, Transforming Lives">
+        </div>
         <div class="brand-copy">
             <div class="brand-eyebrow">SEKU · Electoral Commission</div>
             <h1 class="brand-title">Stewarding a fair<br><em>student election.</em></h1>
