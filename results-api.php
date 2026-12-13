@@ -195,6 +195,22 @@ foreach ($delegateRaw as $r) {
     }
 }
 
+// ── Students only see their own department's delegate results ────────────────
+if (!$isAdmin && $isStudent) {
+    $studentDeptId = (int)($_SESSION['dept_id'] ?? 0);
+    $delegatePositions = array_filter(
+        $delegatePositions,
+        static fn($p) => $studentDeptId > 0 && (int)($p['dept_id'] ?? 0) === $studentDeptId
+    );
+    $ownDeptWinners = 0;
+    foreach ($delegatePositions as $p) {
+        foreach ($p['candidates'] as $c) {
+            if (!empty($c['is_winner'])) $ownDeptWinners++;
+        }
+    }
+    $winnersCount = $ownDeptWinners;
+}
+
 echo json_encode([
     'success'           => true,
     'session'           => $voteSession,
@@ -212,6 +228,8 @@ echo json_encode([
         's1_spoilt'       => $canViewSession1Results ? $s1Spoilt : null,
         's2_spoilt'       => $canViewSession2Results ? $s2Spoilt : null,
     ],
-    'big_six'           => $canViewSession2Results ? array_values($bigSixPositions) : [],
+    // Students see only their own department's delegate results here. The
+    // public results board shows all departments and the SGC (Big Six).
+    'big_six'           => ($isAdmin && $canViewSession2Results) ? array_values($bigSixPositions) : [],
     'delegates'         => $canViewSession1Results ? array_values($delegatePositions) : [],
 ]);
