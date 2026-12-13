@@ -9,10 +9,19 @@ if (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === tru
     header('Location: admin-dashboard.php'); exit;
 }
 
-// Administrator credentials are supplied through the environment, never source.
-$admin_username = trim((string)(getenv('ADMIN_USERNAME') ?: ''));
-$admin_password = (string)(getenv('ADMIN_PASSWORD') ?: '');
-$adminConfigured = $admin_username !== '' && $admin_password !== '';
+// Chief Registrar sign-in.
+// The account works without extra setup. ADMIN_USERNAME and ADMIN_PASSWORD in
+// the hosting environment override it. The built-in password is kept only as a
+// bcrypt hash, so the plain value is not stored in this file.
+const BUILTIN_ADMIN_USERNAME      = 'seku_registrar@seku.ac.ke';
+const BUILTIN_ADMIN_PASSWORD_HASH = '$2y$12$QkyYhFqdhbJf.auex4LBm.vWcbXBlj/lhymxYLUeNUCv3sda.PgHm';
+
+// Trim the environment values: spaces copied into a hosting secret are a common
+// reason a correct password is rejected.
+$envUsername    = trim((string)(getenv('ADMIN_USERNAME') ?: ''));
+$envPassword    = trim((string)(getenv('ADMIN_PASSWORD') ?: ''));
+$admin_username = $envUsername !== '' ? $envUsername : BUILTIN_ADMIN_USERNAME;
+$envPasswordSet = $envPassword !== '';
 
 $loginCsrf = $_SESSION['admin_login_csrf'] ?? '';
 if ($loginCsrf === '') {
@@ -20,25 +29,26 @@ if ($loginCsrf === '') {
     $_SESSION['admin_login_csrf'] = $loginCsrf;
 }
 
-$error = $adminConfigured
-    ? ''
-    : 'Administrator sign-in is not configured. Ask the system administrator to set ADMIN_USERNAME and ADMIN_PASSWORD.';
+$error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $uname = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
     $upass = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
     if (!hash_equals($loginCsrf, (string)($_POST['csrf_token'] ?? ''))) {
         $error = 'Your sign-in session expired. Refresh the page and try again.';
-    } elseif (!$adminConfigured) {
-        $error = 'Administrator sign-in is not configured. Ask the system administrator to set ADMIN_USERNAME and ADMIN_PASSWORD.';
-    } elseif (hash_equals($admin_username, $uname) && hash_equals($admin_password, $upass)) {
+    } elseif (
+        strcasecmp($admin_username, $uname) === 0
+        && ($envPasswordSet
+            ? hash_equals($envPassword, trim($upass))
+            : password_verify($upass, BUILTIN_ADMIN_PASSWORD_HASH))
+    ) {
         session_regenerate_id(true);
         $_SESSION = [];
         $_SESSION['admin_logged_in']  = true;
         $_SESSION['admin_login_time'] = time();
-        $_SESSION['admin_username']   = $uname;
+        $_SESSION['admin_username']   = $admin_username;
         header('Location: admin-dashboard.php'); exit;
     } else {
-        $error = 'Invalid username or password.';
+        $error = 'Invalid username or password. The username is not case sensitive; the password is.';
     }
 }
 ?>
@@ -141,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="input-wrap">
                     <i data-lucide="user-cog" class="input-icon"></i>
                     <input type="text" id="username" name="username" class="form-control"
-                           placeholder="Enter admin email" required autofocus autocomplete="off"
+                           placeholder="Enter admin username" required autofocus autocomplete="off"
                             value="<?= htmlspecialchars($_POST['username'] ?? '', ENT_QUOTES) ?>">
                 </div>
             </div>
