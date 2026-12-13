@@ -72,31 +72,55 @@ function applicantPacketCandidateDigest(array $candidates): string {
 
 function applicantPacketPhotoDataUri(?string $relativePath): ?string {
     $path = applicantPacketPhotoPath($relativePath);
-    if (!$path || !function_exists('imagecreatefromstring')) return null;
+    if (!$path) return null;
     $bytes = @file_get_contents($path);
-    $source = $bytes !== false ? @imagecreatefromstring($bytes) : false;
-    if (!$source) return null;
+    if ($bytes === false || $bytes === '') return null;
 
-    $width = imagesx($source);
-    $height = imagesy($source);
-    if ($width < 1 || $height < 1) {
-        imagedestroy($source);
-        return null;
+    // Resize with GD when it is available, so the PDF stays small.
+    if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')
+        && function_exists('imagecreatetruecolor') && function_exists('imagecopyresampled')) {
+        $source = @imagecreatefromstring($bytes);
+        if ($source) {
+            $width = imagesx($source);
+            $height = imagesy($source);
+            if ($width > 0 && $height > 0) {
+                $scale = min(1, 360 / $width, 440 / $height);
+                $targetWidth = max(1, (int)round($width * $scale));
+                $targetHeight = max(1, (int)round($height * $scale));
+                $target = imagecreatetruecolor($targetWidth, $targetHeight);
+                $white = imagecolorallocate($target, 255, 255, 255);
+                imagefill($target, 0, 0, $white);
+                imagecopyresampled($target, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
+                ob_start();
+                imagejpeg($target, null, 78);
+                $jpeg = ob_get_clean();
+                imagedestroy($source);
+                imagedestroy($target);
+                if ($jpeg !== false && $jpeg !== '') {
+                    return 'data:image/jpeg;base64,' . base64_encode($jpeg);
+                }
+            } else {
+                imagedestroy($source);
+            }
+        }
     }
-    $scale = min(1, 360 / $width, 440 / $height);
-    $targetWidth = max(1, (int)round($width * $scale));
-    $targetHeight = max(1, (int)round($height * $scale));
-    $target = imagecreatetruecolor($targetWidth, $targetHeight);
-    $white = imagecolorallocate($target, 255, 255, 255);
-    imagefill($target, 0, 0, $white);
-    imagecopyresampled($target, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
-    ob_start();
-    imagejpeg($target, null, 78);
-    $jpeg = ob_get_clean();
-    imagedestroy($source);
-    imagedestroy($target);
 
-    return $jpeg !== false ? 'data:image/jpeg;base64,' . base64_encode($jpeg) : null;
+    // Fallback for hosts without GD: embed the original image directly.
+    $mime = '';
+    if (class_exists('finfo')) {
+        $mime = (string)(new finfo(FILEINFO_MIME_TYPE))->file($path);
+    }
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
+        $info = @getimagesize($path);
+        $mime = match ($info[2] ?? 0) {
+            IMAGETYPE_JPEG => 'image/jpeg',
+            IMAGETYPE_PNG  => 'image/png',
+            IMAGETYPE_GIF  => 'image/gif',
+            IMAGETYPE_WEBP => 'image/webp',
+            default        => '',
+        };
+    }
+    return $mime !== '' ? 'data:' . $mime . ';base64,' . base64_encode($bytes) : null;
 }
 
 function applicantPacketEscape(string $value): string {
