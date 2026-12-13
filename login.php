@@ -19,6 +19,13 @@ $errorMessages = [
 ];
 $errorText = $errorMessages[$error] ?? ($error ? htmlspecialchars($error) : '');
 
+// Official SEKU banner (crest, university name and motto).
+$bannerFile = 'assets/seku-banner.jpg';
+foreach (['assets/seku-banner.jpg', 'assets/seku-banner.JPG', 'assets/seku-banner.png',
+          'seku-banner.jpg', 'seku-banner.JPG', 'seku-banner.png'] as $bannerCandidate) {
+    if (file_exists(__DIR__ . '/' . $bannerCandidate)) { $bannerFile = $bannerCandidate; break; }
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -37,11 +44,8 @@ body{min-height:100vh;display:flex;background:#f0f4f8}
 .left{width:42%;background:linear-gradient(160deg,#0b2a4a 0%,#0e3d6e 50%,#0b2a4a 100%);padding:50px 48px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
 .left::before{content:'';position:absolute;top:-120px;right:-80px;width:350px;height:350px;border-radius:50%;background:rgba(255,255,255,.04)}
 .left::after{content:'';position:absolute;bottom:-100px;left:-60px;width:280px;height:280px;border-radius:50%;background:rgba(255,255,255,.03)}
-.brand{display:flex;align-items:center;gap:14px;margin-bottom:48px}
-.brand-icon{width:44px;height:44px;background:linear-gradient(135deg,#f4b400,#ffcc33);border-radius:12px;display:flex;align-items:center;justify-content:center}
-.brand-icon i{color:#0b2a4a;width:22px;height:22px}
-.brand-text{font-size:18px;font-weight:700;color:#fff}
-.brand-text span{display:block;font-size:11px;font-weight:400;color:#9fb3c8;text-transform:uppercase;letter-spacing:1.5px;margin-top:1px}
+.uni-banner{background:#fff;border-radius:14px;padding:12px 16px;margin-bottom:38px;max-width:330px;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.uni-banner img{display:block;width:100%;height:auto}
 .hero-title{font-size:30px;font-weight:800;color:#fff;line-height:1.2;margin-bottom:14px}
 .hero-title em{color:#f4b400;font-style:normal}
 .hero-sub{font-size:14px;color:#9fb3c8;line-height:1.7;margin-bottom:40px}
@@ -117,6 +121,7 @@ body{min-height:100vh;display:flex;background:#f0f4f8}
 @media(max-width:768px){
     body{flex-direction:column}
     .left{width:100%;padding:30px 22px;min-height:auto}
+    .uni-banner{max-width:300px;margin-bottom:26px}
     .hero-title{font-size:22px}
     .login-card{padding:26px 20px}
     .right{padding:20px 14px}
@@ -127,9 +132,8 @@ body{min-height:100vh;display:flex;background:#f0f4f8}
 
 <!-- LEFT -->
 <div class="left">
-    <div class="brand">
-        <div class="brand-icon"><i data-lucide="check-square"></i></div>
-        <div class="brand-text">SEKU <span>Voting Portal</span></div>
+    <div class="uni-banner">
+        <img src="<?= htmlspecialchars($bannerFile) ?>" alt="South Eastern Kenya University — Arid to Green, Transforming Lives">
     </div>
     <h2 class="hero-title">Shape the Future of<br><em>SEKU Leadership</em></h2>
     <p class="hero-sub">Log in to participate in elections, apply as a candidate, and view live results.</p>
