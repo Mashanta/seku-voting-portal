@@ -328,6 +328,7 @@ $semesterSchedule = $electionId ? getElectionSemesterSchedule($db, $electionId) 
 $appOpen    = $election && $constitutionReady && isWithinFirstSemesterElectionWindow($semesterSchedule)
     ? (int)($election['applications_open'] ?? 1)
     : 0;
+$votingStarted = $election && ($election['vote_session'] ?? 'none') !== 'none';
 $semesterReminder = getWeekElevenElectionReminder($db, $election);
 $electionTimeline = getConstitutionElectionTimeline($db, $election);
 $studentTimelineReminder = null;
@@ -557,8 +558,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_candidate_appl
     $pendingPhotoPath = null;
     try {
         validateCandidateCsrf();
-        if (!$appOpen) {
-            throw new Exception('Applications are closed. You can update your memorandum or photo only while applications are open.');
+        if ($votingStarted) {
+            throw new Exception('Voting has started. You can no longer update your memorandum or photo.');
         }
 
         $candidateId = (int)($_POST['candidate_id'] ?? 0);
@@ -660,7 +661,7 @@ foreach ($bigSixPositions as $bs) {
 body{display:flex;background:#f4f6f9;min-height:100vh}
 
 /* ─ Sidebar ─ */
-.sidebar{width:220px;min-height:100vh;background:linear-gradient(180deg,#0b2a4a,#081f36);color:#fff;padding:18px 14px;position:fixed;top:0;left:0;display:flex;flex-direction:column;z-index:100;box-shadow:4px 0 20px rgba(0,0,0,.15)}
+.sidebar{width:198px;min-height:100vh;background:linear-gradient(180deg,#0b2a4a,#081f36);color:#fff;padding:16px 12px;position:fixed;top:0;left:0;display:flex;flex-direction:column;z-index:100;box-shadow:4px 0 20px rgba(0,0,0,.15)}
 .logo{display:flex;align-items:center;gap:10px;margin-bottom:24px}
 .logo-box{width:34px;height:34px;background:linear-gradient(135deg,#f4b400,#ffcc33);border-radius:9px;display:flex;align-items:center;justify-content:center}
 .logo-box i{color:#0b2a4a;width:18px;height:18px}
@@ -681,7 +682,36 @@ body{display:flex;background:#f4f6f9;min-height:100vh}
 .logout-btn i{width:14px;height:14px}
 
 /* ─ Main ─ */
-.main{margin-left:220px;width:calc(100% - 220px);padding:24px}
+.main{margin-left:198px;width:calc(100% - 198px);padding:24px}
+
+/* ── Phones and small tablets: sidebar becomes a compact top bar ────────────── */
+@media(max-width:900px){
+    body{display:block}
+    .sidebar{position:sticky;width:100%;min-height:0;height:auto;padding:10px 12px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+    .logo{margin-bottom:0;min-width:0;flex:1 1 auto}
+    .logo-box{width:28px;height:28px;border-radius:7px}
+    .logo-box i{width:15px;height:15px}
+    .logo-text{font-size:12px;line-height:1.2}
+    .nav-section{display:none}
+    .nav{order:4;width:100%;display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+    .nav::-webkit-scrollbar{height:4px}
+    .nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);border-radius:99px}
+    .nav::-webkit-scrollbar-track{background:transparent}
+    .nav a{margin-bottom:0;flex:0 0 auto;white-space:nowrap;padding:7px 10px;font-size:11.5px;background:rgba(255,255,255,.07)}
+    .user-section{margin:0;border:0;padding:0;display:flex;align-items:center;gap:8px;flex:0 0 auto}
+    .user-card{margin-bottom:0;gap:8px}
+    .user-avatar{width:28px;height:28px;font-size:11px}
+    .user-name{font-size:11px;line-height:1.3}
+    .user-sub,.user-role,.user-admission{display:none}
+    .logout-btn{width:auto;padding:6px 9px;font-size:11px;gap:5px;white-space:nowrap}
+    .main{margin-left:0;width:100%;padding:16px 12px}
+    .page-header h1{font-size:19px}
+}
+@media(max-width:560px){
+    .user-card>div:not(.user-avatar){display:none}
+    .nav a{font-size:11px;padding:6px 9px}
+    .main{padding:14px 10px}
+}
 .page-header{margin-bottom:20px}
 .page-header h1{font-size:22px;font-weight:700;color:#0b2a4a;margin-bottom:4px}
 .page-header p{font-size:13px;color:#6c7a89}
@@ -1225,7 +1255,7 @@ textarea.form-control{min-height:90px;resize:vertical}
 
         <div class="card">
             <div class="card-hdr"><i data-lucide="clipboard-list"></i><h2>My Delegate Applications</h2></div>
-            <?php $myDApps = array_filter($myApps, fn($a) => $a['position_type']==='Delegate'); ?>
+            <?php $myDApps = array_filter($myApps, fn($a) => $a['position_type']==='Delegate' && (int)$a['election_id'] === $electionId); ?>
             <?php if (empty($myDApps)): ?>
             <div class="empty-state"><i data-lucide="inbox"></i><h3>No applications yet</h3><p style="font-size:12px;margin-top:4px">Submit an application on the left.</p></div>
             <?php else: ?>
@@ -1245,7 +1275,7 @@ textarea.form-control{min-height:90px;resize:vertical}
                 </div>
                 <span class="app-status status-<?= $app['application_status'] ?>"><?= $app['application_status'] ?></span>
             </div>
-            <?php if ($appOpen && (int)$app['election_id'] === $electionId && in_array($app['application_status'], ['Pending','Approved'], true)): ?>
+            <?php if (!$votingStarted && (int)$app['election_id'] === $electionId && in_array($app['application_status'], ['Pending','Approved'], true)): ?>
             <details class="application-edit">
                 <summary>Update memorandum or photo (optional)</summary>
                 <form method="POST" enctype="multipart/form-data" class="application-edit-form"
@@ -1277,8 +1307,8 @@ textarea.form-control{min-height:90px;resize:vertical}
                     <button type="submit" class="application-edit-submit">Save application updates</button>
                 </form>
             </details>
-            <?php elseif (!$appOpen && (int)$app['election_id'] === $electionId && in_array($app['application_status'], ['Pending','Approved'], true)): ?>
-            <div class="field-note" style="margin:-2px 0 12px">Memorandum and photo updates are available while applications are open.</div>
+            <?php elseif ($votingStarted && (int)$app['election_id'] === $electionId && in_array($app['application_status'], ['Pending','Approved'], true)): ?>
+            <div class="field-note" style="margin:-2px 0 12px">Memorandum and photo updates close when voting starts.</div>
             <?php endif; ?>
             <?php endforeach; ?>
             <?php endif; ?>
@@ -1474,7 +1504,7 @@ textarea.form-control{min-height:90px;resize:vertical}
 
             <div class="card">
                 <div class="card-hdr"><i data-lucide="clipboard-list"></i><h2>My Big Six Applications</h2></div>
-                <?php $myBSApps = array_filter($myApps, fn($a) => $a['position_type']==='Big Six'); ?>
+                <?php $myBSApps = array_filter($myApps, fn($a) => $a['position_type']==='Big Six' && (int)$a['election_id'] === $electionId); ?>
                 <?php if (empty($myBSApps)): ?>
                 <div class="empty-state"><i data-lucide="inbox"></i><h3>No Big Six applications yet</h3><p style="font-size:12px;margin-top:4px">Select a seat above to apply.</p></div>
                 <?php else: ?>
@@ -1497,7 +1527,7 @@ textarea.form-control{min-height:90px;resize:vertical}
                     </div>
                     <span class="app-status status-<?= $app['application_status'] ?>"><?= $app['application_status'] ?></span>
                 </div>
-                <?php if ($appOpen && (int)$app['election_id'] === $electionId && in_array($app['application_status'], ['Pending','Approved'], true)): ?>
+                <?php if (!$votingStarted && (int)$app['election_id'] === $electionId && in_array($app['application_status'], ['Pending','Approved'], true)): ?>
                 <details class="application-edit">
                     <summary>Update memorandum or photo (optional)</summary>
                     <form method="POST" enctype="multipart/form-data" class="application-edit-form"
@@ -1529,8 +1559,8 @@ textarea.form-control{min-height:90px;resize:vertical}
                         <button type="submit" class="application-edit-submit">Save application updates</button>
                     </form>
                 </details>
-                <?php elseif (!$appOpen && (int)$app['election_id'] === $electionId && in_array($app['application_status'], ['Pending','Approved'], true)): ?>
-                <div class="field-note" style="margin:-2px 0 12px">Memorandum and photo updates are available while applications are open.</div>
+                <?php elseif ($votingStarted && (int)$app['election_id'] === $electionId && in_array($app['application_status'], ['Pending','Approved'], true)): ?>
+                <div class="field-note" style="margin:-2px 0 12px">Memorandum and photo updates close when voting starts.</div>
                 <?php endif; ?>
                 <?php endforeach; ?>
                 <?php endif; ?>
