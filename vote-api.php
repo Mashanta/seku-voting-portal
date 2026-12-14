@@ -134,7 +134,7 @@ switch ($action) {
         }
 
         // For non-blank Session 1 votes, candidates must be linked to this
-        // department ballot's schoolwide pool and approved.
+        // department ballot (home department only) and approved.
         $validCandIds = [];
         if (!empty($candIds)) {
             $placeholders = implode(',', array_fill(0, $selectedCount, '?'));
