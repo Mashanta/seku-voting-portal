@@ -2357,10 +2357,74 @@ function computeWinningDelegates(PDO $pdo, int $electionId): void {
     }
 }
 
+// ── Compute winning Big Six candidates when Session 2 closes ─────────────────
+function computeWinningBigSix(PDO $pdo, int $electionId): void {
+    $reset = $pdo->prepare("
+        UPDATE candidates SET is_winner = 0
+        WHERE candidate_id IN (
+            SELECT c.candidate_id FROM candidates c
+            JOIN positions p ON p.position_id = c.position_id
+            WHERE p.election_id = ? AND p.position_type = 'Big Six'
+        )
+    ");
+    $reset->execute([$electionId]);
+
+    $positions = $pdo->prepare("
+        SELECT position_id, max_winners FROM positions
+        WHERE election_id = ? AND position_type = 'Big Six'
+    ");
+    $positions->execute([$electionId]);
+
+    $ranked = $pdo->prepare("
+        SELECT c.candidate_id, COUNT(v.vote_id) AS vote_count
+        FROM candidates c
+        LEFT JOIN votes v ON v.candidate_id = c.candidate_id
+            AND v.election_id = ?
+            AND v.vote_session = 'session2'
+            AND (v.is_spoilt IS NULL OR v.is_spoilt = 0)
+        WHERE c.position_id = ? AND c.application_status = 'Approved'
+        GROUP BY c.candidate_id
+        ORDER BY vote_count DESC, c.candidate_id ASC
+    ");
+    $mark = $pdo->prepare("UPDATE candidates SET is_winner = 1 WHERE candidate_id = ?");
+
+    $pdo->exec('BEGIN');
+    try {
+        foreach ($positions->fetchAll() as $position) {
+            $ranked->execute([$electionId, (int)$position['position_id']]);
+            $seats = max(0, (int)$position['max_winners']);
+            foreach (array_slice($ranked->fetchAll(), 0, $seats) as $candidate) {
+                $mark->execute([(int)$candidate['candidate_id']]);
+            }
+        }
+        $pdo->exec('COMMIT');
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 // ── Get current vote session state ────────────────────────────────────────────
 function getVoteSession(PDO $pdo): array {
     $election = getActiveElection($pdo);
     if (!$election) return ['session' => 'none', 'election' => null];
+
+    // Repair older elections that were announced before SGC winners were saved.
+    if (($election['vote_session'] ?? '') === 'session2_closed'
+        && (int)($election['session2_results_published'] ?? 0) === 1) {
+        $electionId = (int)$election['election_id'];
+        $missing = $pdo->prepare("
+            SELECT COUNT(*) FROM positions p
+            WHERE p.election_id = ? AND p.position_type = 'Big Six'
+              AND EXISTS (SELECT 1 FROM candidates c WHERE c.position_id = p.position_id AND c.application_status = 'Approved')
+              AND NOT EXISTS (SELECT 1 FROM candidates c WHERE c.position_id = p.position_id AND c.is_winner = 1)
+        ");
+        $missing->execute([$electionId]);
+        if ((int)$missing->fetchColumn() > 0) {
+            computeWinningBigSix($pdo, $electionId);
+        }
+    }
+
     return [
         'session'    => $election['vote_session'] ?? 'none',
         'election'   => $election,
@@ -2774,6 +2838,7 @@ function checkAndAutoCloseSessions(PDO $pdo): array {
         if (strtotime($election['session2_end_time']) <= $now) {
             $pdo->prepare("UPDATE elections SET vote_session='session2_closed', session2_closed_at=datetime('now') WHERE election_id=?")
                 ->execute([$eid]);
+            computeWinningBigSix($pdo, $eid);
             $changes[] = 'session2_closed';
         }
     }
