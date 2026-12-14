@@ -174,6 +174,36 @@ body{background:#f0f2f5;min-height:100vh;display:flex;flex-direction:column}
 /* ── Footer ─────────────────────────────────────────────────────────── */
 .verify-footer{background:#0b2a4a;color:rgba(255,255,255,.6);text-align:center;padding:14px;font-size:11px;margin-top:auto}
 .verify-footer strong{color:#f4b400}
+
+/* ── Small screens (phones) ─────────────────────────────────────────── */
+@media(max-width:520px){
+    .verify-header{padding:16px 14px}
+    .verify-header h1{font-size:15px}
+    .verify-header p{font-size:11px}
+    .verify-wrap{margin:18px auto;padding:0 10px}
+    .result-banner{padding:15px;gap:11px}
+    .rb-icon{width:38px;height:38px;font-size:18px}
+    .rb-text h2{font-size:14px}
+    .rb-text p{font-size:11.5px;line-height:1.55}
+    .winner-card{margin-bottom:14px}
+    .wc-header{padding:15px;gap:12px}
+    .wc-photo,.wc-avatar{width:54px;height:54px;font-size:19px}
+    .wc-hdr-name{font-size:15px}
+    .wc-hdr-adm{font-size:11px;margin-bottom:6px}
+    .wc-pos-badge{font-size:10px;padding:3px 9px;line-height:1.4}
+    .wc-body{padding:12px 15px}
+    .info-row{flex-direction:column;gap:2px;padding:8px 0}
+    .info-row .lbl{width:auto;font-size:10px;text-transform:uppercase;letter-spacing:.6px}
+    .info-row .val{font-size:12.5px;line-height:1.5}
+    .verified-stamp{padding:9px 11px;gap:7px}
+    .verified-stamp p{font-size:11px;line-height:1.5}
+    .actions{gap:8px}
+    .btn{flex:1 1 100%;justify-content:center;padding:10px 12px;font-size:12px}
+    .invalid-card{padding:26px 16px}
+    .invalid-card h2{font-size:17px}
+    .invalid-card p{font-size:12px}
+    .verify-footer{font-size:10px;line-height:1.7;padding:12px}
+}
 </style>
 </head>
 <body>
