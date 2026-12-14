@@ -20,7 +20,7 @@ if ($requestedElectionId > 0) {
     $electionStmt->execute([$requestedElectionId]);
     $election = $electionStmt->fetch();
 } else {
-    $election = $db->query("SELECT * FROM elections WHERE is_active=1 LIMIT 1")->fetch();
+    $election = getActiveElection($db);
 }
 $electionId = $election ? (int)$election['election_id'] : 0;
 
@@ -136,6 +136,7 @@ if ($cidParam && $tokParam) {
             JOIN positions application_position ON application_position.position_id=c.position_id
             JOIN departments home_department ON home_department.dept_id=application_position.dept_id
             WHERE c.student_id=? AND ballot_position.position_type='Delegate'
+              AND ballot_position.dept_id = home_department.dept_id
             LIMIT 1
         ");
         $stmt->execute([$posParam, $electionId, $userId]);
@@ -177,6 +178,7 @@ if ($cidParam && $tokParam) {
                 JOIN positions application_position ON application_position.position_id=c.position_id
                 JOIN departments home_department ON home_department.dept_id=application_position.dept_id
                 WHERE c.student_id=? AND ballot_position.position_type='Delegate'
+                  AND ballot_position.dept_id = home_department.dept_id
                 ORDER BY ballot_position.position_id
                 LIMIT 1
             ");
