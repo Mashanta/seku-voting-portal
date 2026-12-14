@@ -750,6 +750,14 @@ function getElectionAcademicYear(PDO $pdo, ?array $election): string {
     return $startYear . '/' . ($startYear + 1);
 }
 
+// The portal must always work on the newest active election. If an older row
+// was left active by an earlier cycle, the newest row wins, so old applicants
+// and old results never come back.
+function getActiveElection(PDO $pdo): ?array {
+    $election = $pdo->query("SELECT * FROM elections WHERE is_active=1 ORDER BY election_id DESC LIMIT 1")->fetch();
+    return $election ?: null;
+}
+
 function hasCurrentElectionConstitution(PDO $pdo, ?array $election): bool {
     if (!$election) return false;
     $stmt = $pdo->prepare("SELECT 1 FROM constitutions WHERE academic_year=? AND is_current=1 LIMIT 1");
@@ -758,7 +766,7 @@ function hasCurrentElectionConstitution(PDO $pdo, ?array $election): bool {
 }
 
 function ensureActiveElectionConstitutionGate(PDO $pdo): void {
-    $election = $pdo->query("SELECT * FROM elections WHERE is_active=1 LIMIT 1")->fetch();
+    $election = getActiveElection($pdo);
     if (
         !$election ||
         (int)($election['applications_open'] ?? 0) !== 1 ||
@@ -2339,7 +2347,7 @@ function computeWinningDelegates(PDO $pdo, int $electionId): void {
 
 // ── Get current vote session state ────────────────────────────────────────────
 function getVoteSession(PDO $pdo): array {
-    $election = $pdo->query("SELECT * FROM elections WHERE is_active = 1 LIMIT 1")->fetch();
+    $election = getActiveElection($pdo);
     if (!$election) return ['session' => 'none', 'election' => null];
     return [
         'session'    => $election['vote_session'] ?? 'none',
@@ -2633,7 +2641,7 @@ function getBigSixSeatRules(): array {
 // ── Auto-open / auto-close sessions based on scheduled times ─────────────────
 function checkAndAutoCloseSessions(PDO $pdo): array {
     $changes  = [];
-    $election = $pdo->query("SELECT * FROM elections WHERE is_active=1 LIMIT 1")->fetch();
+    $election = getActiveElection($pdo);
     if (!$election) return $changes;
 
     $eid = (int)$election['election_id'];
