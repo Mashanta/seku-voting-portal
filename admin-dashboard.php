@@ -2708,13 +2708,7 @@ function updateCountdowns() {
     if (S2_END > 0 && s2b)    s2b.textContent   = formatCountdown(S2_END - now);
     if (APP_CLOSE > 0 && appCl) appCl.textContent = 'Auto-closes in: ' + formatCountdown(APP_CLOSE - now);
     if (APP_CLOSE > 0 && appCt) appCt.textContent = formatCountdown(APP_CLOSE - now);
-    if (APP_OPEN  > 0 && appOt) appOt.textContent = formatCountdown(APP_OPEN  - now);
-
-    // Auto-reload when any timer expires so the page reflects new state
-    const expired = [S1_END, S2_END, APP_CLOSE, APP_OPEN].some(t => t > 0 && t - now <= 0);
-    if (expired) {
-        setTimeout(() => location.reload(), 1500);
-    }
+        if (APP_OPEN  > 0 && appOt) appOt.textContent  = formatCountdown(APP_OPEN  - now);
 }
 
 if (S1_END > 0 || S2_END > 0 || APP_CLOSE > 0 || APP_OPEN > 0) {
@@ -2722,10 +2716,6 @@ if (S1_END > 0 || S2_END > 0 || APP_CLOSE > 0 || APP_OPEN > 0) {
     setInterval(updateCountdowns, 1000);
 }
 
-// Auto-refresh admin page every 30s when a session is live
-<?php if (in_array($voteSession, ['session1','session2'])): ?>
-setInterval(() => location.reload(), 30000);
-<?php endif; ?>
 
 // ── Take the Chief Registrar to the current / next activity ───────────────────
 (function () {
