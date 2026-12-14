@@ -1502,8 +1502,11 @@ textarea.form-control{min-height:90px;resize:vertical}
                     </button>
                 </form>
             </div>
+        </div>
+        </div><!-- /bigsix-form-area -->
 
-            <div class="card">
+        <!-- My Big Six applications: always visible, like the delegate list -->
+        <div class="card" style="margin-top:20px">
                 <div class="card-hdr"><i data-lucide="clipboard-list"></i><h2>My Big Six Applications</h2></div>
                 <?php $myBSApps = array_filter($myApps, fn($a) => $a['position_type']==='Big Six' && (int)$a['election_id'] === $electionId); ?>
                 <?php if (empty($myBSApps)): ?>
@@ -1565,9 +1568,6 @@ textarea.form-control{min-height:90px;resize:vertical}
                 <?php endif; ?>
                 <?php endforeach; ?>
                 <?php endif; ?>
-            </div>
-
-        </div>
         </div>
 
     </div><!-- /panel-bigsix -->
