@@ -147,7 +147,7 @@ if ($electionId) {
     $_SESSION['has_voted'] = $hasVoted;
 }
 
-// ── Session 1 candidates from this department's schoolwide pool ───────────────
+// ── Session 1 candidates on this student's own department ballot ─────────────
 $position   = null;
 $candidates = [];
 if ($electionId) {
