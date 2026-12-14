@@ -526,7 +526,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['apply'])) {
         $pendingPhotoPath = null;
 
         $flashSuccess = $pos['position_type'] === 'Delegate'
-            ? 'Application submitted and automatically approved. You are now visible in Session 1 ballots across all departments in your school.'
+            ? 'Application submitted and automatically approved. You are now visible on the Session 1 ballot for your department only.'
             : 'Application submitted and automatically approved by the system! You are now visible on the candidate list.';
 
         $appStmt->execute([$userId]);
@@ -1210,7 +1210,7 @@ textarea.form-control{min-height:90px;resize:vertical}
                 <div class="dept-auto-info">
                     <h3><?= htmlspecialchars($student['dept_name']) ?></h3>
                     <p>Your department is automatically matched from your admission number <strong><?= htmlspecialchars($student['admission_number']) ?></strong>.</p>
-                    <div class="dept-auto-note">Apply through your registered department. If approved, you will appear on the Session 1 ballot for every department in <?= htmlspecialchars($student['school_name']) ?>. Each department elects its own three representatives.</div>
+                    <div class="dept-auto-note">Apply through your registered department. If approved, you will appear on the Session 1 ballot for your department (<?= htmlspecialchars($student['dept_name']) ?>) only. Each department elects its own representatives.</div>
                 </div>
             </div>
 
