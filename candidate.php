@@ -251,7 +251,8 @@ function validateViceChair(
         return ['eligible'=>false,'errors'=>["Vice Chairperson admission '$vcAdmission' not found in the student database."],'vc_name'=>'','vc_gender'=>'','vc_tribe'=>''];
     }
     $errors = [];
-    $activeElectionId = (int)$db->query("SELECT election_id FROM elections WHERE is_active=1 LIMIT 1")->fetchColumn();
+    $activeElection = getActiveElection($db);
+    $activeElectionId = $activeElection ? (int)$activeElection['election_id'] : 0;
     if ($activeElectionId > 0) {
         $existingCandidacyStmt = $db->prepare("
             SELECT p.position_name
@@ -320,7 +321,7 @@ $delegateEligibility = checkDelegate($student, $db, $academicAverage);
 $bigSixEligibility   = checkBigSix($student, $db, $academicAverage);
 
 // ── Active election & positions ───────────────────────────────────────────────
-$election   = $db->query("SELECT * FROM elections WHERE is_active = 1 LIMIT 1")->fetch();
+$election   = getActiveElection($db);
 $electionId = $election ? (int)$election['election_id'] : 0;
 $currentElectionYear = getElectionAcademicYear($db, $election);
 $constitutionReady = hasCurrentElectionConstitution($db, $election);
