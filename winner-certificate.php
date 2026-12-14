@@ -333,6 +333,7 @@ body{font-family:'Inter',sans-serif;background:#e7e3d6;min-height:100vh}
 .winner-pos-badge{display:inline-block;background:<?= $candidate ? htmlspecialchars($posColor) : '#0a5a33' ?>;color:#fdf6df;padding:5px 16px;border:1px solid #c9a03a;font-family:'Cinzel',Georgia,serif;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:9px}
 .winner-meta{font-size:11.5px;color:#4b4536;line-height:1.85}
 .winner-meta strong{color:#0a5a33;font-weight:700}
+.winner-meta .ms{display:inline-block;margin:0 7px;color:#b8ab8a}
 
 /* Proclamation */
 .proclamation{border-top:1px solid #e6dfc8;border-bottom:1px solid #e6dfc8;padding:15px 6px;text-align:center;margin-bottom:20px}
@@ -367,6 +368,60 @@ body{font-family:'Inter',sans-serif;background:#e7e3d6;min-height:100vh}
 .error-page{text-align:center;padding:60px 30px;font-family:'Inter',sans-serif}
 .error-page h2{font-size:22px;color:#0b2a4a;margin-bottom:10px}
 .error-page p{color:#6b7280;font-size:14px}
+
+/* ── Small screens (phones) ──────────────────────────────────────────── */
+@media(max-width:640px){
+    .toolbar{padding:10px 14px;gap:8px;flex-wrap:wrap}
+    .toolbar h1{font-size:12px;line-height:1.35}
+    .toolbar p{font-size:10px}
+    .tb-btns{flex-wrap:wrap;gap:6px}
+    .btn{padding:7px 12px;font-size:11px}
+    .cert-wrap{max-width:100%;margin:14px auto 34px;padding:0 8px}
+    .cert::before{inset:6px;border-width:2px}
+    .cert::after{inset:11px}
+    .corner{width:16px;height:16px}
+    .corner.tl,.corner.tr{top:14px}
+    .corner.bl,.corner.br{bottom:14px}
+    .corner.tl,.corner.bl{left:14px}
+    .corner.tr,.corner.br{right:14px}
+    .cert-header{padding:20px 22px 0}
+    .cert-crest{width:58px;margin-bottom:8px}
+    .cert-uni-name{font-size:9.5px;letter-spacing:1.3px}
+    .cert-motto{font-size:9px}
+    .cert-divider{margin:10px auto 9px;gap:7px}
+    .cert-title{font-size:23px;letter-spacing:0}
+    .cert-subtitle{font-size:7.5px;letter-spacing:1.1px;line-height:1.6}
+    .cert-body{padding:14px 18px 22px}
+    .cert-presents{font-size:8.5px;letter-spacing:2px;margin:2px 0 10px}
+    .winner-box{flex-direction:column;text-align:center;gap:10px;padding:14px 12px;margin-bottom:14px;border-left-width:3px}
+    .winner-photo,.winner-avatar{width:68px;height:68px;font-size:21px}
+    .winner-name{font-size:20px}
+    .winner-adm{font-size:10px;margin-bottom:7px}
+    .winner-pos-badge{font-size:8.5px;letter-spacing:.8px;padding:4px 10px;margin-bottom:7px}
+    .winner-meta{font-size:10px;line-height:1.7}
+    .winner-meta .ms{display:none}
+    .winner-meta .mi{display:block}
+    .proclamation{padding:10px 0;margin-bottom:14px}
+    .proclamation p{font-size:10.5px;line-height:1.7}
+    .info-grid{grid-template-columns:1fr;margin-bottom:16px}
+    .info-cell{padding:8px 11px;border-right:none}
+    .info-cell .lbl{font-size:7.5px;letter-spacing:1.2px}
+    .info-cell .val{font-size:11px}
+    .cert-footer-row{flex-direction:column;align-items:center;gap:14px}
+    .qr-block{width:100%}
+    .qr-block img.qr-img{width:86px;height:86px;padding:4px}
+    .qr-block .qr-lbl{font-size:8px}
+    .cert-seal{width:70px;height:70px;margin-top:10px}
+    .cert-seal img{width:24px}
+    .cert-seal span{font-size:4.8px}
+    .cert-sigs{width:100%;grid-template-columns:1fr 1fr;gap:14px 10px}
+    .sig-block[style]{margin-top:0!important}
+    .sig-line{height:24px}
+    .sig-name{font-size:8px;letter-spacing:.2px}
+    .sig-title{font-size:7px}
+    .cert-num{font-size:8px;margin-top:12px;line-height:1.6;word-break:break-word}
+    .cert-band{height:9px}
+}
 
 /* ── Print ───────────────────────────────────────────────────────────── */
 @media print{
@@ -448,11 +503,11 @@ body{font-family:'Inter',sans-serif;background:#e7e3d6;min-height:100vh}
                     <?= $isBigSix ? '🏆' : '🎓' ?> <?= htmlspecialchars($candidate['position_name']) ?>
                 </div>
                 <div class="winner-meta">
-                    <strong>School:</strong> <?= htmlspecialchars((string)($candidate['school_name'] ?? 'Not recorded')) ?> &nbsp;|&nbsp;
-                    <strong>Department:</strong> <?= htmlspecialchars((string)($candidate['dept_name'] ?? 'Not recorded')) ?><br>
-                    <strong>Year of Study:</strong> Year <?= $candidate['year_of_study'] ?> &nbsp;|&nbsp;
-                    <strong>Gender:</strong> <?= htmlspecialchars($candidate['gender']) ?> &nbsp;|&nbsp;
-                    <strong>Nationality:</strong> <?= htmlspecialchars($candidate['nationality'] ?? 'N/A') ?>
+                    <span class="mi"><strong>School:</strong> <?= htmlspecialchars((string)($candidate['school_name'] ?? 'Not recorded')) ?></span><span class="ms">|</span>
+                    <span class="mi"><strong>Department:</strong> <?= htmlspecialchars((string)($candidate['dept_name'] ?? 'Not recorded')) ?></span><br>
+                    <span class="mi"><strong>Year of Study:</strong> Year <?= $candidate['year_of_study'] ?></span><span class="ms">|</span>
+                    <span class="mi"><strong>Gender:</strong> <?= htmlspecialchars($candidate['gender']) ?></span><span class="ms">|</span>
+                    <span class="mi"><strong>Nationality:</strong> <?= htmlspecialchars($candidate['nationality'] ?? 'N/A') ?></span>
                 </div>
             </div>
         </div>
