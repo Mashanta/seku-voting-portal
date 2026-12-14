@@ -58,7 +58,7 @@ if (in_array('session2_blocked_session1_unannounced', $autoChanges, true)) {
 }
 
 // ── Load active election ──────────────────────────────────────────────────────
-$election    = $db->query("SELECT * FROM elections WHERE is_active=1 LIMIT 1")->fetch();
+$election    = getActiveElection($db);
 $electionId  = $election ? (int)$election['election_id'] : 0;
 $voteSession = $election ? ($election['vote_session'] ?? 'none') : 'none';
 $session1ResultsPublished = $election && (int)($election['session1_results_published'] ?? 0) === 1;
@@ -724,7 +724,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($confirmText === 'NEW ELECTION') {
                 try {
                     $newEid     = startNewElectionYear($db);
-                    $election   = $db->query("SELECT * FROM elections WHERE is_active=1 LIMIT 1")->fetch();
+                    $election   = getActiveElection($db);
                     $electionId = $newEid;
                     $voteSession = 'none';
                     $newElectionYear = getElectionAcademicYear($db, $election);
@@ -774,7 +774,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Reload election after any POST change
-    $election    = $db->query("SELECT * FROM elections WHERE is_active=1 LIMIT 1")->fetch();
+    $election    = getActiveElection($db);
     $electionId  = $election ? (int)$election['election_id'] : 0;
     $voteSession = $election ? ($election['vote_session'] ?? 'none') : 'none';
     $session1ResultsPublished = $election && (int)($election['session1_results_published'] ?? 0) === 1;
