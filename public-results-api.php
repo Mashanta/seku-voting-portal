@@ -67,9 +67,9 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 
 /* ── Top Navbar ─────────────────────────────────────────────────────────────── */
 .navbar{background:linear-gradient(135deg,#0b2a4a,#174a7c);padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;box-shadow:0 2px 20px rgba(0,0,0,.4)}
-.nav-brand{display:flex;align-items:center;gap:12px}
+.nav-brand{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
 .nav-logo{width:36px;height:36px;background:linear-gradient(135deg,#f4b400,#ffcc33);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
-.nav-title{font-size:14px;font-weight:800;color:#fff;line-height:1.2}
+.nav-title{font-size:14px;font-weight:800;color:#fff;line-height:1.2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav-title span{display:block;font-size:10px;font-weight:400;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:1.5px}
 .nav-right{display:flex;align-items:center;gap:10px}
 .btn-icon{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;transition:.2s;text-decoration:none}
@@ -128,10 +128,10 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 .bs-photo-img{width:90px;height:90px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);margin:0 auto;display:block}
 .bs-photo-avatar{width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#0b2a4a,#174a7c);color:#fff;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto;border:3px solid var(--gold)}
 .bs-crown{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:22px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
-.bs-full-name{font-size:17px;font-weight:800;color:var(--text);text-align:center;margin-bottom:3px}
+.bs-full-name{font-size:17px;font-weight:800;color:var(--text);text-align:center;margin-bottom:3px;overflow-wrap:anywhere}
 .bs-admission{font-size:11px;color:var(--muted);text-align:center;margin-bottom:10px;font-family:monospace}
 .bs-info-pills{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-bottom:14px}
-.bs-pill{background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-size:10px;padding:3px 9px;border-radius:20px;font-weight:600}
+.bs-pill{background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-size:10px;padding:3px 9px;border-radius:20px;font-weight:600;max-width:100%;overflow-wrap:anywhere}
 .bs-vote-display{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;margin-bottom:12px}
 .bs-vote-num{font-size:32px;font-weight:900;color:var(--green);line-height:1}
 .bs-vote-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
@@ -147,8 +147,8 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 /* ── Delegate grid ──────────────────────────────────────────────────────────── */
 .school-block{margin-bottom:24px}
 .school-hdr{display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:12px 12px 0 0;color:#fff;cursor:pointer;user-select:none}
-.school-hdr-name{font-size:13px;font-weight:700;flex:1}
-.school-hdr-count{font-size:11px;opacity:.75;background:rgba(255,255,255,.15);padding:2px 8px;border-radius:12px}
+.school-hdr-name{font-size:13px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.school-hdr-count{font-size:11px;opacity:.75;background:rgba(255,255,255,.15);padding:2px 8px;border-radius:12px;flex-shrink:0;white-space:nowrap}
 .school-body{background:var(--surface);border:1px solid var(--border);border-top:none;border-radius:0 0 12px 12px;padding:12px}
 .del-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .del-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;transition:.2s}
@@ -192,11 +192,44 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 
 /* ── Responsive ─────────────────────────────────────────────────────────────── */
 @media(max-width:640px){
-    .navbar{padding:0 12px}
+    .navbar{padding:8px 10px;height:auto;min-height:56px;gap:8px}
+    .nav-brand{gap:8px}
+    .nav-logo{width:30px;height:30px;font-size:15px;border-radius:8px}
+    .nav-title{font-size:12px}
+    .nav-title span{font-size:8.5px;letter-spacing:.8px}
+    .nav-right{gap:6px;flex-shrink:0}
+    .btn-icon{padding:7px 9px}
+    .btn-icon .btn-label{display:none}
     .container{padding:16px 12px}
-    .bigsix-grid{grid-template-columns:1fr}
-    .stats-row{grid-template-columns:1fr 1fr}
-    .procl-title{font-size:20px}
+    .status-bar{padding:9px 12px;gap:8px}
+    .status-label{font-size:12px}
+    .status-time{margin-left:0;width:100%;font-size:10px}
+    .bigsix-grid{grid-template-columns:1fr;gap:14px}
+    .stats-row{grid-template-columns:1fr 1fr;gap:9px}
+    .stat-box{padding:12px}
+    .stat-box .sn{font-size:24px}
+    .proclamation{padding:18px 14px;border-radius:14px}
+    .procl-label{font-size:9px;letter-spacing:1.5px}
+    .procl-title{font-size:18px;overflow-wrap:anywhere}
+    .tabs{width:100%;margin-bottom:18px}
+    .tab-btn{flex:1;justify-content:center;padding:9px 8px;font-size:12px}
+    .bs-card-body{padding:16px 14px}
+    .section-title h2{font-size:16px}
+    .del-grid{grid-template-columns:1fr}
+    .del-card{padding:10px}
+    .del-name,.del-dept{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+    .school-hdr{padding:10px 12px;gap:7px}
+    .school-body{padding:8px}
+    .empty-state{padding:40px 16px}
+}
+@media(max-width:380px){
+    .nav-title{font-size:11px}
+    .nav-title span{display:none}
+    .nav-logo{width:26px;height:26px;font-size:13px}
+    .btn-icon{padding:6px 7px}
+    .stat-box{padding:10px}
+    .stat-box .sn{font-size:22px}
+    .procl-title{font-size:16px}
 }
 
 /* ── Print ──────────────────────────────────────────────────────────────────── */
@@ -220,9 +253,9 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
         </div>
     </div>
     <div class="nav-right">
-        <button class="btn-icon" onclick="toggleTheme()"><i data-lucide="sun" id="themeIcon"></i> <span id="themeLabel">Light</span></button>
-        <button class="btn-icon" onclick="toggleFullscreen()"><i data-lucide="maximize-2"></i></button>
-        <a href="login.php" class="btn-icon"><i data-lucide="log-in"></i> Portal Login</a>
+        <button class="btn-icon" onclick="toggleTheme()" aria-label="Switch colour theme"><i data-lucide="sun" id="themeIcon"></i> <span class="btn-label" id="themeLabel">Light</span></button>
+        <button class="btn-icon" onclick="toggleFullscreen()" aria-label="Toggle full screen"><i data-lucide="maximize-2"></i></button>
+        <a href="login.php" class="btn-icon" aria-label="Portal login"><i data-lucide="log-in"></i> <span class="btn-label">Portal Login</span></a>
     </div>
 </div>
 
