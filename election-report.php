@@ -7,7 +7,7 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 require_once 'db.php';
 $db = getDB();
 
-$election    = $db->query("SELECT * FROM elections WHERE is_active=1 LIMIT 1")->fetch();
+$election    = getActiveElection($db);
 $electionId  = $election ? (int)$election['election_id'] : 0;
 $voteSession = $election['vote_session'] ?? 'none';
 $generatedAt = date('l, j F Y \a\t g:i A');
