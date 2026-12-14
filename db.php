@@ -2156,7 +2156,7 @@ function syncScienceAndComputingDepartmentName(PDO $pdo): void {
     }
 }
 
-// ── Session 1 schoolwide candidate eligibility, with department ballots ────────
+// ── Session 1 delegate ballots: each candidate appears on their own department ballot only ──
 function ensureSchoolwideSessionOneBallotSchema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS candidate_ballot_positions (
         candidate_id INTEGER NOT NULL,
@@ -2173,31 +2173,50 @@ function ensureSchoolwideSessionOneBallotSchema(PDO $pdo): void {
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_candidate_ballot_election
         ON candidate_ballot_positions(election_id, candidate_id)");
 
-    $migrationId = 'schoolwide-session1-delegate-ballots-v1';
+    $migrations = [
+        'schoolwide-session1-delegate-ballots-v1' => ['scope' => 'same-school Session 1 delegate positions'],
+        'department-only-session1-delegate-ballots-v2' => ['scope' => 'home-department Session 1 delegate position only'],
+    ];
     $check = $pdo->prepare("SELECT 1 FROM schema_migrations WHERE migration_id=?");
-    $check->execute([$migrationId]);
-    if ($check->fetchColumn()) return;
+    foreach ($migrations as $migrationId => $details) {
+        $check->execute([$migrationId]);
+        if ($check->fetchColumn()) continue;
 
-    $pdo->beginTransaction();
-    try {
-        syncCandidateBallotPositions($pdo);
-        $pdo->prepare("INSERT INTO schema_migrations (migration_id, details) VALUES (?, ?)")
-            ->execute([
-                $migrationId,
-                json_encode(['scope' => 'same-school Session 1 delegate positions'], JSON_UNESCAPED_SLASHES),
-            ]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        throw $e;
+        $pdo->beginTransaction();
+        try {
+            syncCandidateBallotPositions($pdo);
+            $pdo->prepare("INSERT INTO schema_migrations (migration_id, details) VALUES (?, ?)")
+                ->execute([$migrationId, json_encode($details, JSON_UNESCAPED_SLASHES)]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
     }
 }
 
 function syncCandidateBallotPositions(PDO $pdo, ?int $candidateId = null): void {
     $candidateFilter = $candidateId !== null ? 'AND c.candidate_id = ?' : '';
+
+    // A delegate belongs to their own department ballot only. Remove any entry
+    // that placed them on another department's ballot.
+    $cleanup = $pdo->prepare("
+        DELETE FROM candidate_ballot_positions
+        WHERE EXISTS (
+            SELECT 1
+            FROM candidates c
+            JOIN positions home_position ON home_position.position_id = c.position_id
+            WHERE c.candidate_id = candidate_ballot_positions.candidate_id
+              AND home_position.position_type = 'Delegate'
+              AND candidate_ballot_positions.position_id <> c.position_id
+              {$candidateFilter}
+        )
+    ");
+    $cleanup->execute($candidateId !== null ? [$candidateId] : []);
+
     $stmt = $pdo->prepare("
         INSERT OR IGNORE INTO candidate_ballot_positions (candidate_id, position_id, election_id)
-        SELECT c.candidate_id, ballot.position_id, home_position.election_id
+        SELECT c.candidate_id, home_position.position_id, home_position.election_id
         FROM candidates c
         JOIN positions home_position
           ON home_position.position_id = c.position_id
@@ -2205,13 +2224,6 @@ function syncCandidateBallotPositions(PDO $pdo, ?int $candidateId = null): void 
         JOIN departments home_department
           ON home_department.dept_id = home_position.dept_id
          AND home_department.is_active = 1
-        JOIN positions ballot
-          ON ballot.election_id = home_position.election_id
-         AND ballot.position_type = 'Delegate'
-         AND ballot.school_id = home_department.school_id
-        JOIN departments ballot_department
-          ON ballot_department.dept_id = ballot.dept_id
-         AND ballot_department.is_active = 1
         WHERE 1=1 {$candidateFilter}
     ");
     $stmt->execute($candidateId !== null ? [$candidateId] : []);
@@ -2301,7 +2313,7 @@ function computeWinningDelegates(PDO $pdo, int $electionId): void {
             $maxW   = (int)$pos['max_winners'];
 
             // Apply the existing third-seat gender rule independently to each
-            // department ballot, even though its candidate pool is schoolwide.
+            // department ballot. Each ballot holds only its own home-department candidates.
             $selected = array_slice($ranked, 0, max(0, $maxW));
             if ($maxW >= 3 && count($selected) >= 3) {
                 $firstGender = mb_strtolower(trim((string)($selected[0]['gender'] ?? '')));
