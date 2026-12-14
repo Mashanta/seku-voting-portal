@@ -470,6 +470,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     WHERE election_id=? AND vote_session='session2' AND session1_results_published=1");
                 $close->execute([$electionId]);
                 if ($close->rowCount() === 1) {
+                    computeWinningBigSix($db, $electionId);
                     $voteSession = 'session2_closed';
                     $success = "Session 2 closed. The results are private until you announce them below.";
                 } else {
@@ -507,6 +508,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ((int)($election['session2_results_published'] ?? 0) === 1) {
                 $success = 'Session 2 results have already been announced publicly.';
             } else {
+                computeWinningBigSix($db, $electionId);
                 $publish = $db->prepare("UPDATE elections
                     SET session2_results_published=1, session2_results_published_at=datetime('now')
                     WHERE election_id=? AND session2_results_published=0
