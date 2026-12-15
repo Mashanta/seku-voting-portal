@@ -1,13 +1,17 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
 
+// After a certificate link asks for login, return to that certificate.
+$nextParam = trim((string)($_GET['next'] ?? ''));
+$nextUrl = preg_match('#^/?winner-certificate\.php(\?|$)#', $nextParam) ? $nextParam : '';
+
 // Already logged in as admin → go to dashboard
 if (!empty($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true) {
     header('Location: admin-dashboard.php'); exit;
 }
 // Student sessions never see the administrator login or its credentials.
 if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
-    header('Location: vote-cast.php'); exit;
+    header('Location: ' . ($nextUrl !== '' ? $nextUrl : 'vote-cast.php')); exit;
 }
 
 // ── Student login error from auth.php ────────────────────────────────────────
@@ -225,6 +229,7 @@ function togglePassword(inputId, iconId) {
 }
 
 // ── Student login (AJAX via auth.php) ─────────────────────────────────────────
+const nextUrl = <?= json_encode($nextUrl) ?>;
 async function handleStudentLogin(e) {
     e.preventDefault();
     clearStudentErrors();
@@ -249,7 +254,7 @@ async function handleStudentLogin(e) {
         if (data.success) {
             document.getElementById('btnText').innerHTML = '<i data-lucide="check"></i> Success! Redirecting…';
             lucide.createIcons();
-            setTimeout(() => { window.location.href = 'vote-cast.php'; }, 600);
+            setTimeout(() => { window.location.href = nextUrl || 'vote-cast.php'; }, 600);
         } else {
             showStudentGlobalError(data.message || 'Login failed. Please try again.');
             setStudentLoading(false);
