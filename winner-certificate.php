@@ -1,7 +1,8 @@
 <?php
 /**
  * SEKU Voting Portal — Winner Certificate
- * Accessible by: the winner when logged in, OR anyone with a valid signed URL
+ * Accessible by: the winner when logged in
+ * Big Six links also require the winner to log in, so other students cannot open them.
  * URL: winner-certificate.php?cid=X&tok=Y   (signed link)
  *      winner-certificate.php                (auto-detects logged-in winner)
  */
@@ -51,6 +52,12 @@ $userId    = (int)($_SESSION['user_id'] ?? 0);
 
 // Track whether access is via signed public URL (not logged in as the winner)
 $isSignedUrlAccess = false;
+
+// Big Six certificates are private to the winner. A signed link is not enough.
+if ($cidParam && $tokParam && $posParam === 0 && !$loggedIn && !$isAdminViewer) {
+    $next = '/winner-certificate.php?eid=' . $electionId;
+    header('Location: login.php?next=' . rawurlencode($next)); exit;
+}
 
 // Security: logged-in students can only access their own certificate
 if ($cidParam && $loggedIn && $userId) {
