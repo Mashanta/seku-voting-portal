@@ -94,8 +94,6 @@ $bsStmt->execute([$electionId]);
 $bigSix = [];
 foreach ($bsStmt->fetchAll() as $r) {
     $cid   = (int)$r['candidate_id'];
-    $tok   = pubCertToken($cid, $electionId);
-    $certN = 'SEKU/' . date('Y') . '/' . str_pad($cid, 4, '0', STR_PAD_LEFT);
     $bigSix[] = [
         'candidate_id'    => $cid,
         'full_name'       => $r['full_name'],
@@ -111,9 +109,6 @@ foreach ($bsStmt->fetchAll() as $r) {
         'vc_name'         => $r['vice_chair_name'],
         'vc_adm'          => $r['vice_chair_admission'],
         'votes'           => (int)$r['vote_count'],
-        'cert_url'        => $baseUrl . '/winner-certificate.php?cid=' . $cid . '&eid=' . $electionId . '&tok=' . $tok,
-        'verify_url'      => $baseUrl . '/verify-winner.php?cid=' . $cid . '&eid=' . $electionId . '&tok=' . $tok,
-        'cert_number'     => $certN,
     ];
 }
 
