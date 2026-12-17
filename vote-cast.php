@@ -326,10 +326,27 @@ body{display:flex;background:#f4f6f9;min-height:100vh}
 .empty-ballot p{font-size:13px;color:#6c7a89}
 
 /* Vote button */
-.vote-btn{padding:11px 28px;background:linear-gradient(135deg,#0b2a4a,#174a7c);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:8px}
+.vote-btn{padding:11px 28px;background:linear-gradient(135deg,#0b2a4a,#174a7c);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;gap:8px}
 .vote-btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(11,42,74,.3)}
 .vote-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
 .vote-btn i{width:16px;height:16px}
+.modal-actions{display:flex;gap:8px;flex-shrink:0}
+
+/* Phones: stack the ballot buttons so Submit Vote stays fully visible */
+@media(max-width:640px){
+    .modal-overlay{padding:10px;align-items:flex-end}
+    .modal{max-height:92vh;border-radius:14px}
+    .modal-header{padding:14px}
+    .modal-header-info h2{font-size:14px}
+    .modal-header-info p{font-size:11px}
+    .modal-body{padding:14px}
+    .candidates-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+    .modal-footer{padding:12px 14px;flex-direction:column;align-items:stretch;gap:10px}
+    .selection-counter{font-size:12px;text-align:center}
+    .selection-counter span{display:block;margin-left:0!important;margin-top:2px}
+    .modal-actions{flex-direction:column-reverse;width:100%}
+    .modal-actions .vote-btn{width:100%;padding:12px 16px;font-size:14px}
+}
 
 /* Alert inside modal */
 .modal-alert{padding:10px 14px;border-radius:8px;font-size:12px;margin-bottom:12px;display:none;align-items:center;gap:8px}
@@ -628,7 +645,7 @@ body{display:flex;background:#f4f6f9;min-height:100vh}
           (Select exactly <?= $maxWinners ?> for a valid vote)
         </span>
       </div>
-      <div style="display:flex;gap:8px">
+      <div class="modal-actions">
         <button class="vote-btn" id="blankBtn" style="background:linear-gradient(135deg,#6b7280,#4b5563)" onclick="submitBlankVote()">
           <i data-lucide="minus-circle"></i> Submit Blank Vote
         </button>
